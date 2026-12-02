@@ -1,4 +1,4 @@
-/*! @local/dsh-skills-center 2.4.0 client half: the 技能中心 sidebar entry and the management panel. */
+/*! @local/dsh-skills-center 2.4.1 client half: the 技能中心 sidebar entry and the management panel. */
 window.__ModuleLoader__.load({
   id: '@local/dsh-skills-center',
   factory: (require) => {
@@ -25,8 +25,8 @@ window.__ModuleLoader__.load({
         search: '搜索',
         searchHint: '按 / 聚焦搜索',
         refresh: '刷新',
-        add: { skills: '新建 Skill', mcp: '新建 MCP 服务器', prompts: '新建提示词' },
-        addHint: { skills: '新建 Skill（N）', mcp: '新建 MCP 服务器（N）', prompts: '新建提示词（N）' },
+        add: { skills: '新建 Skill', mcp: '添加 MCP 服务器', prompts: '添加提示词' },
+        addHint: { skills: '新建 Skill（N）', mcp: '添加 MCP 服务器（N）', prompts: '添加提示词（N）' },
         filter: { all: '全部', on: '已启用', off: '已停用' },
         groups: {
           skillsMine: '我的 Skill', skillsLinked: '链接的技能', skillsProject: '当前项目', skillsOther: '内置与插件',
@@ -54,8 +54,8 @@ window.__ModuleLoader__.load({
         emptyTitle: { skills: '暂无 Skill', mcp: '还没有 MCP 服务器', prompts: '还没有提示词', tools: '暂无工具' },
         empty: {
           skills: '项目与内置 Skill 会自动出现在这里；自己的 Skill 放在 ~/.dsh/skills 或 ~/.agents/skills，面板里可以查看、启停和编辑。',
-          mcp: '添加后，它的工具会直接出现在模型的工具列表里。点右上角「新建 MCP 服务器」，或按 N。',
-          prompts: '它会随每次请求注入系统提示词。点右上角「新建提示词」，或按 N 新建一条。', tools: '系统工具由内置包和插件提供，这里仅展示。',
+          mcp: '添加后，它的工具会直接出现在模型的工具列表里。点右上角「添加 MCP 服务器」，或按 N。',
+          prompts: '它会随每次请求注入系统提示词。点右上角「添加提示词」，或按 N 添加一条。', tools: '系统工具由内置包和插件提供，这里仅展示。',
         },
         emptySearch: '没有匹配的条目',
         emptySearchText: '换个关键字，或清除筛选条件。',
@@ -95,8 +95,8 @@ window.__ModuleLoader__.load({
         },
         drawerTitle: {
           skills: { create: '新建 Skill', edit: '编辑 Skill', view: 'Skill 详情' },
-          mcp: { create: '新建 MCP 服务器', edit: '编辑 MCP 服务器', view: 'MCP 服务器' },
-          prompts: { create: '新建提示词', edit: '编辑提示词', view: '提示词' },
+          mcp: { create: '添加 MCP 服务器', edit: '编辑 MCP 服务器', view: 'MCP 服务器' },
+          prompts: { create: '添加提示词', edit: '编辑提示词', view: '提示词' },
         },
         readOnlyNote: '此条目来自其他来源，只能在此查看。',
         linked: '链接',
@@ -197,8 +197,8 @@ window.__ModuleLoader__.load({
         search: 'Search',
         searchHint: 'Press / to search',
         refresh: 'Refresh',
-        add: { skills: 'New skill', mcp: 'New MCP server', prompts: 'New prompt' },
-        addHint: { skills: 'New skill (N)', mcp: 'New MCP server (N)', prompts: 'New prompt (N)' },
+        add: { skills: 'New skill', mcp: 'Add MCP server', prompts: 'Add prompt' },
+        addHint: { skills: 'New skill (N)', mcp: 'Add MCP server (N)', prompts: 'Add prompt (N)' },
         filter: { all: 'All', on: 'Enabled', off: 'Disabled' },
         groups: {
           skillsMine: 'My skills', skillsLinked: 'Linked skills', skillsProject: 'This project', skillsOther: 'Bundled and plugins',
@@ -226,8 +226,8 @@ window.__ModuleLoader__.load({
         emptyTitle: { skills: 'No skills here', mcp: 'No MCP servers yet', prompts: 'No prompts yet', tools: 'No tools available' },
         empty: {
           skills: 'Project and bundled skills appear here automatically; your own live in ~/.dsh/skills or ~/.agents/skills, where this panel can view, toggle and edit them.',
-          mcp: 'Its tools appear directly in the model\'s tool list. Use “New MCP server” in the top-right corner, or press N.',
-          prompts: 'It is injected into every request\'s system prompt. Use “New prompt” in the top-right corner, or press N.', tools: 'System tools are shown here read-only.',
+          mcp: 'Its tools appear directly in the model\'s tool list. Use “Add MCP server” in the top-right corner, or press N.',
+          prompts: 'It is injected into every request\'s system prompt. Use “Add prompt” in the top-right corner, or press N.', tools: 'System tools are shown here read-only.',
         },
         emptySearch: 'No matching entries',
         emptySearchText: 'Try another keyword, or clear the filters.',
@@ -267,8 +267,8 @@ window.__ModuleLoader__.load({
         },
         drawerTitle: {
           skills: { create: 'New skill', edit: 'Edit skill', view: 'Skill' },
-          mcp: { create: 'New MCP server', edit: 'Edit MCP server', view: 'MCP server' },
-          prompts: { create: 'New prompt', edit: 'Edit prompt', view: 'Prompt' },
+          mcp: { create: 'Add MCP server', edit: 'Edit MCP server', view: 'MCP server' },
+          prompts: { create: 'Add prompt', edit: 'Edit prompt', view: 'Prompt' },
         },
         readOnlyNote: 'This entry comes from another source and can only be viewed here.',
         linked: 'Linked',
