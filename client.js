@@ -1,4 +1,4 @@
-/*! @local/dsh-skills-center 2.0.0 client half: the 技能中心 sidebar entry and the management panel. */
+/*! @local/dsh-skills-center 2.1.1 client half: the 技能中心 sidebar entry and the management panel. */
 window.__ModuleLoader__.load({
   id: '@local/dsh-skills-center',
   factory: (require) => {
@@ -101,6 +101,10 @@ window.__ModuleLoader__.load({
         readOnlyNote: '此条目来自其他来源，只能在此查看。',
         linked: '链接',
         linkedNote: '这是链接到外部托管的技能（例如官方 CLI 的目录）。面板可以启停，但正文与删除请在它自己的安装器里处理，链接目标位于：',
+        cliManaged: 'skills CLI',
+        cliNote: '这是 skills CLI 安装的技能（来源 {source}）。面板可以启停，更新与卸载交给 CLI：',
+        cliUpdating: '正在用 skills CLI 更新…',
+        cliUpdated: '已更新 {name}；如未生效，重开一个会话即可。',
         saveShortcut: 'Ctrl + S 保存',
         confirmTitle: { skills: '删除 Skill', mcp: '删除 MCP 服务器', prompts: '删除提示词' },
         confirmBody: {
@@ -250,6 +254,10 @@ window.__ModuleLoader__.load({
         readOnlyNote: 'This entry comes from another source and can only be viewed here.',
         linked: 'Linked',
         linkedNote: 'This skill links to an externally managed directory (for example the official CLI). The panel can toggle it, but edit and delete belong to its own installer. Link target:',
+        cliManaged: 'skills CLI',
+        cliNote: 'Installed with the skills CLI (source {source}). The panel can toggle it; updates and removal belong to the CLI:',
+        cliUpdating: 'Updating with the skills CLI…',
+        cliUpdated: 'Updated {name}. If it does not take effect, open a new session.',
         saveShortcut: 'Ctrl + S to save',
         confirmTitle: { skills: 'Delete skill', mcp: 'Delete MCP server', prompts: 'Delete prompt' },
         confirmBody: {
@@ -1009,6 +1017,24 @@ window.__ModuleLoader__.load({
         else if (outcome === 'busy') notify('error', text.busyWrite)
       }
 
+      /** Update a skill the `skills` CLI installed by letting the CLI do it. */
+      async function updateCliSkill(row) {
+        if (writing) return
+        var key = rowKey('skills', row)
+        setPending(function (p) { return Object.assign({}, p, { [key]: true }) })
+        setOperation(text.cliUpdating + ' ' + row.name)
+        var failure = null
+        var outcome = await withWrite(async function () {
+          try { await call('skill.cliUpdate', { name: row.name }) }
+          catch (error) { failure = String((error && error.message) || error); throw error }
+        })
+        if (!aliveRef.current) return
+        setOperation(null)
+        setPending(function (p) { var n = Object.assign({}, p); delete n[key]; return n })
+        if (outcome === 'ok') notify('ok', text.cliUpdated.replace('{name}', row.name))
+        else if (outcome === 'busy') notify('error', text.busyWrite)
+      }
+
       /* npm components */
 
       /** The host answers how the update ended; a persisted change can still report `application: 'failed'`. */
@@ -1073,11 +1099,12 @@ window.__ModuleLoader__.load({
       function openDraft(kind, row) {
         if (kind === 'tools') { setToolDetail(row); return }
         if (kind === 'skills') {
-          var readOnly = Boolean(row) && (!row.writable || row.editable === false)
+          var readOnly = Boolean(row) && (!row.writable || row.editable === false || row.linked || row.cli)
           setDraft({
             kind: kind, mode: row ? (readOnly ? 'view' : 'edit') : 'create', readOnly: readOnly, touched: false,
             originalName: row ? row.name : null, path: row ? row.path : '', loading: Boolean(row),
             managed: Boolean(row && row.managed), linked: Boolean(row && row.linked), linkTarget: (row && row.linkTarget) || '',
+            cli: Boolean(row && row.cli), cliSource: (row && row.cliSource) || '',
             fields: {
               name: row ? row.name : '', description: row ? row.description : '', whenToUse: row ? row.whenToUse || '' : '',
               modelInvocable: row ? row.modelInvocable : true, userInvocable: row ? row.userInvocable : true, content: '',
@@ -1263,10 +1290,11 @@ window.__ModuleLoader__.load({
         var busy = Boolean(pending[key])
         var tags = []
         var actions = []
-        var editable = kind === 'skills' ? row.writable && !row.linked && row.editable !== false : kind !== 'tools' && !(kind === 'mcp' && row.external)
+        var editable = kind === 'skills' ? row.writable && !row.linked && !row.cli && row.editable !== false : kind !== 'tools' && !(kind === 'mcp' && row.external)
 
         if (kind === 'skills') {
           if (row.linked) tags.push(h(Tag, { key: 'link', tone: 'quiet' }, h(Icon, { name: 'plug', size: 11 }), text.linked))
+          else if (row.cli) tags.push(h(Tag, { key: 'cli', tone: 'quiet' }, text.cliManaged))
           else if (!row.writable) tags.push(h(Tag, { key: 'ro' }, h(Icon, { name: 'lock', size: 11 }), text.readOnly))
           if (row.invalid) tags.push(h(Tag, { key: 'inv', tone: 'warn' }, text.invalid))
           if (!row.userInvocable) tags.push(h(Tag, { key: 'uo' }, text.userOff))
@@ -1287,6 +1315,12 @@ window.__ModuleLoader__.load({
         if (editable) {
           actions.push(h(IconButton, { key: 'edit', icon: 'edit', label: text.edit, onClick: function () { openDraft(kind, row) } }))
           actions.push(h(IconButton, { key: 'rm', icon: 'trash', danger: true, label: text.remove, onClick: function () { askRemove(kind, row) } }))
+        } else if (kind === 'skills' && (row.cli || row.linked)) {
+          // Managed elsewhere: view is useful, edits/deletes are not ours to make.
+          actions.push(h(IconButton, { key: 'view', icon: 'skill', label: text.view, onClick: function () { openDraft(kind, row) } }))
+          if (row.cli) {
+            actions.push(h(Button, { key: 'cli-update', icon: 'refresh', disabled: writing, onClick: function () { updateCliSkill(row) } }, text.online.update))
+          }
         }
 
         var description = kind === 'skills'
@@ -1572,9 +1606,11 @@ window.__ModuleLoader__.load({
           saveDisabled: draft.readOnly || saving,
           banner: draft.readOnly
             ? h('div', { className: 'sw-banner' }, h(Icon, { name: 'lock' }), h('span', null,
-              draft.linked
-                ? text.linkedNote + (draft.linkTarget ? ' ' + draft.linkTarget : '')
-                : draft.managed ? text.online.managedNote : text.readOnlyNote))
+              draft.cli
+                ? text.cliNote.replace('{source}', draft.cliSource || '') + ' npx skills update ' + draft.originalName
+                : draft.linked
+                  ? text.linkedNote + (draft.linkTarget ? ' ' + draft.linkTarget : '')
+                  : draft.managed ? text.online.managedNote : text.readOnlyNote))
             : draft.kind === 'mcp' && draft.mode !== 'create'
               ? h('div', { className: 'sw-banner' }, h(Icon, { name: 'refresh' }), h('span', null, text.reloadHint))
               : null,

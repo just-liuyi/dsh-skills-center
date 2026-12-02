@@ -29,6 +29,7 @@ import { homedir } from 'node:os'
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { createSourcesManager, serializeSkills, parseSkillMetadata } from './skills-sources.js'
 import { createComponents } from './components.js'
+import { readCliSkills, updateCliSkill } from './cli-skills.js'
 
 /** This plugin's package name: the Loader row name and the client module id. */
 export const name = '@local/dsh-skills-center'
@@ -303,6 +304,15 @@ async function rawSkillCatalog(ctx) {
     }
   }
 
+  // Label skills the `skills` CLI installed: it owns their updates and keeps their lock.
+  const cliManaged = await readCliSkills(homedir())
+  for (const row of rows.values()) {
+    const entry = cliManaged[row.name]
+    if (!entry) continue
+    row.cli = true
+    row.cliSource = entry.source
+  }
+
   return {
     supported: true,
     root: join(dshHome(), 'skills'),
@@ -374,6 +384,7 @@ async function saveSkill(ctx, input) {
   const original = String(input.originalName || '').trim()
   await sourcesManager(ctx).assertEditable({ name: skillName, originalName: original })
   const known = await diskSkill(ctx, original || skillName)
+  if (known?.cli) throw new Error(`这是 skills CLI 管理的技能，请在命令行更新：npx skills update ${skillName}`)
   if (known?.linked) throw new Error('这是链接到外部托管的技能，请在它自己的安装器里修改；面板只负责启停')
   if (known?.managed || known?.editable === false) throw new Error('在线来源技能正文只读，请更新来源或另存为本地技能')
   const targetKnown = original && original !== skillName ? await diskSkill(ctx, skillName) : known
@@ -412,6 +423,7 @@ async function removeSkill(ctx, input) {
   if (!SKILL_NAME.test(skillName)) throw new Error('invalid skill name')
   const row = await diskSkill(ctx, skillName)
   if (!row) throw new Error(`no skill file named ${skillName}`)
+  if (row.cli) throw new Error(`这是 skills CLI 管理的技能，请在命令行卸载：npx skills remove ${skillName}`)
   if (row.linked) throw new Error('这是链接到外部托管的技能，请在其安装器里卸载；面板不会删除链接目标')
   if (!row.writable) throw new Error('this skill is read-only: it lives outside the user skill roots')
   if (await sourcesManager(ctx).remove(input, row)) return { removed: skillName }
@@ -430,6 +442,21 @@ async function setSkillInvocation(ctx, input) {
   // A linked bundle may be toggled (it writes the frontmatter the host already reads) but never edited.
   if (!row.writable && !row.linked) throw new Error('this skill is read-only: it lives outside the user skill roots')
   return sourcesManager(ctx).setInvocation(input, row)
+}
+
+/** Hand a CLI-managed skill's update to the CLI, which owns the write path and the lock file. */
+async function updateCliManagedSkill(ctx, input) {
+  const skillName = String(input.name || '').trim()
+  const row = await diskSkill(ctx, skillName)
+  if (!row) throw new Error(`no skill file named ${skillName}`)
+  if (!row.cli) throw new Error('这个技能不是 skills CLI 管理的，无法用 CLI 更新')
+  const result = await updateCliSkill(skillName, { home: homedir() })
+  if (!result.ok) {
+    const tail = result.output ? `\n${result.output.slice(-800)}` : ''
+    throw new Error(`${result.error}${tail}`)
+  }
+  const tail = result.output ? result.output.slice(-1200) : ''
+  return { name: skillName, output: tail }
 }
 
 /* ── MCP servers ──────────────────────────────────────────────────────────────────────────────────────────── */
@@ -816,6 +843,7 @@ const ACTIONS = {
   'skill.save': saveSkill,
   'skill.remove': removeSkill,
   'skill.setInvocation': setSkillInvocation,
+  'skill.cliUpdate': updateCliManagedSkill,
   'source.search': (ctx, input) => sourcesManager(ctx).search(input),
   'source.preview': (ctx, input) => sourcesManager(ctx).preview(input),
   'source.add': (ctx, input) => sourcesManager(ctx).add(input),
@@ -842,7 +870,9 @@ export async function dispatch(ctx, action, payload) {
   if (!handler) return { ok: false, error: `unknown action: ${action}` }
   try {
     const invoke = () => handler(ctx, payload ?? {})
-    const value = action !== 'source.search' && (action === 'catalog' || action.startsWith('skill.') || action.startsWith('source.')) ? await serializeSkills(invoke) : await invoke()
+    // Long network/subprocess work stays off the skills write queue so the catalog keeps answering.
+    const UNSERIALIZED = new Set(['source.search', 'component.list', 'component.update', 'skill.cliUpdate'])
+    const value = !UNSERIALIZED.has(action) && (action === 'catalog' || action.startsWith('skill.') || action.startsWith('source.')) ? await serializeSkills(invoke) : await invoke()
     return { ok: true, value }
   } catch (error) {
     return { ok: false, error: String(error?.message ?? error) }
