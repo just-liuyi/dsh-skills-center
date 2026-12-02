@@ -135,11 +135,47 @@ export function normalizeRepo(input) {
   throw new Error('请填写 GitHub 仓库（owner/repo 或 https://github.com/owner/repo）')
 }
 
+const VALUE_FLAGS = new Set(['--agent', '-a', '--rename', '--metadata', '--subagent', '--source'])
+
+/**
+ * Parse a pasted `npx skills add <repo> --skill <name>` command. Anything that is not a
+ * skills-CLI add is rejected: the panel only owns that one install path.
+ */
+export function parseAddCommand(input) {
+  const text = String(input || '').trim().replace(/\s+/g, ' ')
+  if (!text) throw new Error('请粘贴完整的 npx skills add 命令')
+  const match = /^(?:npx|npm\s+exec)\s+skills(?:@[\w.-]+)?\s+add\s+(.+)$/i.exec(text)
+  if (!match) throw new Error('只支持 skills CLI：命令需以 “npx skills add” 开头')
+  const tokens = (match[1].match(/"[^"]*"|'[^']*'|\S+/g) || []).map((token) => token.replace(/^["']|["']$/g, ''))
+  let repo = ''
+  let skill = ''
+  for (let i = 0; i < tokens.length; i += 1) {
+    const token = tokens[i]
+    if (token === '--skill' || token === '-s') { skill = tokens[i + 1] || ''; i += 1; continue }
+    if (token.startsWith('--skill=')) { skill = token.slice('--skill='.length); continue }
+    if (VALUE_FLAGS.has(token)) { i += 1; continue }
+    if (token.startsWith('-')) continue
+    if (!repo) { repo = token; continue }
+  }
+  if (!repo) throw new Error('命令里缺少仓库地址')
+  const normalized = normalizeRepo(repo)
+  if (skill && skill !== '*' && !SKILL_NAME.test(skill)) throw new Error('技能名不合法（小写字母、数字与短横线，或 *）')
+  return { repo: normalized, skill: skill || '*' }
+}
+
 /** Install one skill with the skills CLI into the universal user directory. */
-export async function addCliSkill({ repo, skill, home = homedir(), spawn = nodeSpawn, timeoutMs = 300000 } = {}) {
-  const name = String(skill || '').trim()
-  if (name !== '*' && !SKILL_NAME.test(name)) throw new Error('技能名不合法（小写字母、数字与短横线，或 * 表示全部）')
-  const source = normalizeRepo(repo)
+export async function addCliSkill({ repo, skill, command, home = homedir(), spawn = nodeSpawn, timeoutMs = 300000 } = {}) {
+  let source
+  let name
+  if (typeof command === 'string' && command.trim()) {
+    const parsed = parseAddCommand(command)
+    source = parsed.repo
+    name = parsed.skill
+  } else {
+    name = String(skill || '').trim()
+    if (name !== '*' && !SKILL_NAME.test(name)) throw new Error('技能名不合法（小写字母、数字与短横线，或 * 表示全部）')
+    source = normalizeRepo(repo)
+  }
   const result = await withProxyFreeGit(home, () => runCli(
     ['-y', 'skills@latest', 'add', source, '--skill', name, '-g', '-a', 'universal', '-y', '--copy'],
     { home, spawn, timeoutMs, label: '安装' },

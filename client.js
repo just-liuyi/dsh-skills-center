@@ -1,4 +1,4 @@
-/*! @local/dsh-skills-center 2.2.2 client half: the 技能中心 sidebar entry and the management panel. */
+/*! @local/dsh-skills-center 2.3.0 client half: the 技能中心 sidebar entry and the management panel. */
 window.__ModuleLoader__.load({
   id: '@local/dsh-skills-center',
   factory: (require) => {
@@ -107,16 +107,20 @@ window.__ModuleLoader__.load({
         cliUpdated: '已更新 {name}；如未生效，重开一个会话即可。',
         cliUpToDate: '已是最新',
         cliUpdatingShort: '更新中…',
+        checkCli: '检测更新',
+        checkCliHint: '对比上游最新提交，找出可更新的 skills CLI 技能',
+        cliChecking: '检测中…',
+        cliFound: '发现 {n} 个可更新',
+        cliAllCurrent: '全部已是最新',
         addSkill: '添加技能',
-        addSkillHint: '用 skills CLI（npx）安装',
+        addSkillHint: '粘贴 npx skills add 命令安装',
         addSkillNote: '这里只走 npx（skills CLI）安装到 ~/.agents/skills，装好后自动出现在列表并默认启用。',
-        repoLabel: 'GitHub 仓库',
-        repoHint: 'owner/repo 或 https://github.com/owner/repo',
-        skillLabel: '技能名',
-        skillHint: '仓库中的技能名；填 * 安装该仓库全部技能',
+        commandLabel: '安装命令',
+        commandHint: '完整粘贴，例如 npx skills add https://github.com/vercel-labs/skills --skill find-skills',
+        commandRequired: '请粘贴完整的 npx skills add 命令',
         otherMethodsHint: '本地文件、其他代理（Claude Code / Codex）的技能等，请在对话里让助手安装。',
         installing: '正在安装…',
-        installed: '已安装 {name}',
+        installed: '已安装',
         installFailed: '安装失败',
         repoRequired: '请填写仓库',
         skillRequired: '请填写技能名',
@@ -273,18 +277,26 @@ window.__ModuleLoader__.load({
         cliNote: 'Installed with the skills CLI (source {source}). The panel can toggle it; updates and removal belong to the CLI:',
         cliUpdating: 'Updating with the skills CLI…',
         cliUpdated: 'Updated {name}. If it does not take effect, open a new session.',
+        checkCli: 'Check for updates',
+        checkCliHint: 'Compare with the newest upstream commit to find updatable skills CLI skills',
+        cliChecking: 'Checking…',
+        cliFound: '{n} update(s) found',
+        cliAllCurrent: 'All up to date',
         cliUpToDate: 'Up to date',
         cliUpdatingShort: 'Updating…',
         addSkill: 'Add skill',
-        addSkillHint: 'Install with the skills CLI (npx)',
+        addSkillHint: 'Install by pasting an npx skills add command',
         addSkillNote: 'This installs with npx (skills CLI) into ~/.agents/skills; the skill shows up here and starts enabled.',
+        commandLabel: 'Install command',
+        commandHint: 'Paste it whole, e.g. npx skills add https://github.com/vercel-labs/skills --skill find-skills',
+        commandRequired: 'Paste the full npx skills add command',
         repoLabel: 'GitHub repository',
         repoHint: 'owner/repo or https://github.com/owner/repo',
         skillLabel: 'Skill name',
         skillHint: 'A skill in the repository; use * for every skill in it',
         otherMethodsHint: 'For local files or skills from other agents (Claude Code / Codex), ask the assistant in chat to install them.',
         installing: 'Installing…',
-        installed: 'Installed {name}',
+        installed: 'Installed',
         installFailed: 'Install failed',
         repoRequired: 'Enter a repository',
         skillRequired: 'Enter a skill name',
@@ -940,19 +952,16 @@ window.__ModuleLoader__.load({
         try {
           var value = await call('skill.cliCheck', { names: names })
           if (!aliveRef.current || request !== cliRequestRef.current) return
-          setCli({ checking: false, updates: (value && value.updates) || {}, at: (value && value.at) || null, error: null })
+          var updates = (value && value.updates) || {}
+          setCli({ checking: false, updates: updates, at: (value && value.at) || null, error: null })
+          var count = Object.keys(updates).filter(function (name) { return updates[name] && updates[name].updateAvailable }).length
+          if (count > 0) notify('ok', text.cliFound.replace('{n}', String(count)))
+          else notify('ok', text.cliAllCurrent)
         } catch (error) {
           if (!aliveRef.current || request !== cliRequestRef.current) return
           setCli(function (prev) { return Object.assign({}, prev, { checking: false, error: String((error && error.message) || error) }) })
         }
       }, [state.data])
-
-      // Opening the Skill tab checks CLI-managed skills once; the update buttons light up from the result.
-      React.useEffect(function () {
-        if (tab !== 'skills' || state.phase !== 'ready') return
-        if (cli.at || cli.checking) return
-        checkCli()
-      }, [tab, state.phase, cli.at, cli.checking, checkCli])
 
       // `/` focuses the search box, the way host lists do.
       React.useEffect(function () {
@@ -1102,20 +1111,18 @@ window.__ModuleLoader__.load({
        * Install one skill with the skills CLI. This is the only install path the panel
        * offers; other sources (local files, other agents) belong to a chat request.
        */
-      function openAddSkill() { setAddState({ repo: '', skill: '', phase: 'idle', error: null }) }
+      function openAddSkill() { setAddState({ command: '', phase: 'idle', error: null }) }
       function patchAdd(patch) { setAddState(function (cur) { return cur ? Object.assign({}, cur, patch) : cur }) }
       async function submitAddSkill() {
         var cur = addState
         if (!cur || cur.phase === 'installing' || writing) return
-        var repo = String(cur.repo || '').trim()
-        var skill = String(cur.skill || '').trim()
-        if (!repo) { patchAdd({ error: text.repoRequired }); return }
-        if (!skill) { patchAdd({ error: text.skillRequired }); return }
+        var command = String(cur.command || '').trim()
+        if (!command) { patchAdd({ error: text.commandRequired }); return }
         patchAdd({ phase: 'installing', error: null })
         setOperation(text.installing)
         var failure = null
         var outcome = await withWrite(async function () {
-          try { await call('skill.cliAdd', { repo: repo, skill: skill }) }
+          try { await call('skill.cliAdd', { command: command }) }
           catch (error) { failure = String((error && error.message) || error); throw error }
         })
         if (!aliveRef.current) return
@@ -1123,7 +1130,7 @@ window.__ModuleLoader__.load({
         if (outcome === 'ok') {
           setAddState(null)
           setCli(function (prev) { return Object.assign({}, prev, { at: null }) })
-          notify('ok', text.installed.replace('{name}', skill))
+          notify('ok', text.installed)
         } else {
           patchAdd({ phase: 'idle', error: failure || text.installFailed })
         }
@@ -1752,12 +1759,13 @@ window.__ModuleLoader__.load({
             addState.phase === 'installing' ? text.installing : text.install),
         ],
       },
-        h(Field, { id: 'sw-add-repo', label: text.repoLabel, hint: text.repoHint },
-          h(Input, { id: 'sw-add-repo', mono: true, autoFocus: true, value: addState.repo, disabled: addState.phase === 'installing',
-            placeholder: 'cloudflare/skills', onChange: function (value) { patchAdd({ repo: value }) } })),
-        h(Field, { id: 'sw-add-skill', label: text.skillLabel, hint: text.skillHint },
-          h(Input, { id: 'sw-add-skill', mono: true, value: addState.skill, disabled: addState.phase === 'installing',
-            placeholder: 'cf-cli', onChange: function (value) { patchAdd({ skill: value }) } })),
+        h(Field, { id: 'sw-add-command', label: text.commandLabel, hint: text.commandHint },
+          h('input', {
+            id: 'sw-add-command', className: 'sw-input sw-mono', autoFocus: true, spellCheck: false,
+            value: addState.command, disabled: addState.phase === 'installing',
+            placeholder: 'npx skills add https://github.com/vercel-labs/skills --skill find-skills',
+            onChange: function (event) { patchAdd({ command: event.target.value }) },
+          })),
         h('p', { className: 'sw-group-hint' }, text.otherMethodsHint)) : null
 
       var toolsDrawer = toolDetail ? h(Drawer, {
@@ -1803,7 +1811,11 @@ window.__ModuleLoader__.load({
                 className: 'sw-tab',
                 onClick: function () { setTab(id); setFilter('all') },
               }, text.tabs[id], badge !== null ? h('span', { className: 'sw-tab-count' }, String(badge)) : null)
-            })),
+            }),
+            tab === 'skills' ? h(Button, {
+              className: 'sw-tab-action', icon: 'refresh', disabled: cli.checking || writing, title: text.checkCliHint,
+              onClick: function () { checkCli() },
+            }, cli.checking ? text.cliChecking : text.checkCli) : null),
 
           !supported[tab] ? h('div', { className: 'sw-banner sw-banner-warn' }, h(Icon, { name: 'warn' }),
             h('span', null, tab === 'components' ? text.components.unsupported : text.unsupported[tab])) : null,
@@ -1882,6 +1894,7 @@ window.__ModuleLoader__.load({
 
       // tabs — mirrors Settings › Plugins
       '.sw-tabs{display:flex;align-items:flex-end;gap:22px;border-bottom:.5px solid var(--dsw-alias-border-l2);}',
+      '.sw-tab-action{margin-left:auto;align-self:center;height:28px;padding:0 10px;font-size:12px;}',
       '.sw-tab{position:relative;display:inline-flex;align-items:center;gap:6px;padding:7px 1px 9px;border:0;background:none;font:inherit;font-size:13px;line-height:20px;color:var(--dsw-alias-label-tertiary);cursor:pointer;}',
       '.sw-tab:hover,.sw-tab[data-active=true]{color:var(--dsw-alias-label-primary);}',
       '.sw-tab[data-active=true]:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;border-radius:2px 2px 0 0;background:var(--dsw-alias-label-primary);}',

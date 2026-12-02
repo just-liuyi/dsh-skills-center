@@ -468,9 +468,18 @@ async function checkCliManagedSkills(ctx, input) {
 
 /** Install exactly one skill with the skills CLI; every other install path is a chat task. */
 async function addCliManagedSkill(ctx, input) {
+  const command = String(input.command || '').trim()
+  if (command) {
+    const result = await addCliSkill({ command, home: homedir() })
+    if (!result.ok) {
+      const tail = result.output ? `\n${result.output.slice(-800)}` : ''
+      throw new Error(`${result.error}${tail}`)
+    }
+    return { repo: result.repo, skill: result.skill, output: (result.output || '').slice(-1200) }
+  }
   const repo = String(input.repo || '').trim()
   const skill = String(input.skill || '').trim()
-  if (!repo) throw new Error('请填写 GitHub 仓库')
+  if (!repo) throw new Error('请粘贴完整的 npx skills add 命令')
   if (!skill) throw new Error('请填写要安装的技能名（或 * 安装全部）')
   const result = await addCliSkill({ repo, skill, home: homedir() })
   if (!result.ok) {

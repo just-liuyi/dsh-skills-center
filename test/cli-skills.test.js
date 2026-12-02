@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { EventEmitter } from 'node:events'
-import { addCliSkill, checkCliUpdates, normalizeRepo, parseCliLock, readCliSkills, stripProxyConfig, updateCliSkill } from '../cli-skills.js'
+import { addCliSkill, checkCliUpdates, normalizeRepo, parseAddCommand, parseCliLock, readCliSkills, stripProxyConfig, updateCliSkill } from '../cli-skills.js'
 
 const lock = (skills) => JSON.stringify({ version: 3, skills })
 
@@ -158,4 +158,27 @@ test('a rate-limited update check reports the reason without claiming an update'
     assert.equal(result['cf-cli'].updateAvailable, false)
     assert.match(result['cf-cli'].reason, /rate limited/)
   } finally { await rm(home, { recursive: true, force: true }) }
+})
+
+test('a pasted npx skills add command is parsed, and other commands are refused', () => {
+  assert.deepEqual(parseAddCommand('npx skills add https://github.com/vercel-labs/skills --skill find-skills'), { repo: 'vercel-labs/skills', skill: 'find-skills' })
+  assert.deepEqual(parseAddCommand('npx skills add cloudflare/skills --skill cf-cli -g -y'), { repo: 'cloudflare/skills', skill: 'cf-cli' })
+  assert.deepEqual(parseAddCommand('npx skills@latest add https://github.com/a/b.git --skill=*'), { repo: 'a/b', skill: '*' })
+  assert.deepEqual(parseAddCommand('npx skills add a/b'), { repo: 'a/b', skill: '*' })
+  assert.deepEqual(parseAddCommand('npx skills add a/b --agent universal --skill x'), { repo: 'a/b', skill: 'x' })
+  assert.throws(() => parseAddCommand('npm install left-pad'), /npx skills add/)
+  assert.throws(() => parseAddCommand('npx skills remove foo'), /npx skills add/)
+  assert.throws(() => parseAddCommand(''), /请粘贴/)
+  assert.throws(() => parseAddCommand('npx skills add --skill x'), /缺少仓库/)
+})
+
+test('a command installs through the CLI exactly like the parsed repo/skill', async (t) => {
+  const home = await mkdtemp(join(tmpdir(), 'dsh-cli-skill-test-'))
+  t.after(() => rm(home, { recursive: true, force: true }))
+  const record = []
+  const result = await addCliSkill({ command: 'npx skills add https://github.com/vercel-labs/skills --skill find-skills', home, spawn: fakeSpawn(record) })
+  assert.equal(result.ok, true)
+  assert.equal(result.repo, 'vercel-labs/skills')
+  assert.equal(result.skill, 'find-skills')
+  assert.match([record[0].command].concat(record[0].args).join(' '), /add vercel-labs\/skills --skill find-skills/)
 })
