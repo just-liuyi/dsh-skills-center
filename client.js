@@ -1,4 +1,4 @@
-/*! @local/dsh-skills-center 2.1.1 client half: the 技能中心 sidebar entry and the management panel. */
+/*! @local/dsh-skills-center 2.2.1 client half: the 技能中心 sidebar entry and the management panel. */
 window.__ModuleLoader__.load({
   id: '@local/dsh-skills-center',
   factory: (require) => {
@@ -105,6 +105,21 @@ window.__ModuleLoader__.load({
         cliNote: '这是 skills CLI 安装的技能（来源 {source}）。面板可以启停，更新与卸载交给 CLI：',
         cliUpdating: '正在用 skills CLI 更新…',
         cliUpdated: '已更新 {name}；如未生效，重开一个会话即可。',
+        cliUpToDate: '已是最新',
+        cliUpdatingShort: '更新中…',
+        addSkill: '添加技能',
+        addSkillHint: '用 skills CLI（npx）安装',
+        addSkillNote: '这里只走 npx（skills CLI）安装到 ~/.agents/skills，装好后自动出现在列表并默认启用。',
+        repoLabel: 'GitHub 仓库',
+        repoHint: 'owner/repo 或 https://github.com/owner/repo',
+        skillLabel: '技能名',
+        skillHint: '仓库中的技能名；填 * 安装该仓库全部技能',
+        otherMethodsHint: '本地文件、其他代理（Claude Code / Codex）的技能等，请在对话里让助手安装。',
+        installing: '正在安装…',
+        installed: '已安装 {name}',
+        installFailed: '安装失败',
+        repoRequired: '请填写仓库',
+        skillRequired: '请填写技能名',
         saveShortcut: 'Ctrl + S 保存',
         confirmTitle: { skills: '删除 Skill', mcp: '删除 MCP 服务器', prompts: '删除提示词' },
         confirmBody: {
@@ -258,6 +273,21 @@ window.__ModuleLoader__.load({
         cliNote: 'Installed with the skills CLI (source {source}). The panel can toggle it; updates and removal belong to the CLI:',
         cliUpdating: 'Updating with the skills CLI…',
         cliUpdated: 'Updated {name}. If it does not take effect, open a new session.',
+        cliUpToDate: 'Up to date',
+        cliUpdatingShort: 'Updating…',
+        addSkill: 'Add skill',
+        addSkillHint: 'Install with the skills CLI (npx)',
+        addSkillNote: 'This installs with npx (skills CLI) into ~/.agents/skills; the skill shows up here and starts enabled.',
+        repoLabel: 'GitHub repository',
+        repoHint: 'owner/repo or https://github.com/owner/repo',
+        skillLabel: 'Skill name',
+        skillHint: 'A skill in the repository; use * for every skill in it',
+        otherMethodsHint: 'For local files or skills from other agents (Claude Code / Codex), ask the assistant in chat to install them.',
+        installing: 'Installing…',
+        installed: 'Installed {name}',
+        installFailed: 'Install failed',
+        repoRequired: 'Enter a repository',
+        skillRequired: 'Enter a skill name',
         saveShortcut: 'Ctrl + S to save',
         confirmTitle: { skills: 'Delete skill', mcp: 'Delete MCP server', prompts: 'Delete prompt' },
         confirmBody: {
@@ -817,12 +847,17 @@ window.__ModuleLoader__.load({
       // npm components: loaded lazily when the tab is opened, because the check reaches the registry.
       var compState = React.useState({ phase: 'idle', loading: false, checking: false, checked: false, packages: [], skipped: [], error: null, at: null, supported: true, reason: null, running: null, notices: {} })
       var comp = compState[0], setComp = compState[1]
+      // CLI-managed skill updates: checked automatically when the Skill tab opens.
+      var cliState = React.useState({ checking: false, updates: {}, at: null, error: null })
+      var cli = cliState[0], setCli = cliState[1]
+      var addState = React.useState(null)
 
       var lockRef = React.useRef(false)
       var aliveRef = React.useRef(true)
       var searchRef = React.useRef(null)
       var toastTimer = React.useRef(null)
       var compRequestRef = React.useRef(0)
+      var cliRequestRef = React.useRef(0)
 
       React.useEffect(function () {
         aliveRef.current = true
@@ -894,6 +929,29 @@ window.__ModuleLoader__.load({
           if (aliveRef.current) loadComponents({ check: true })
         })
       }, [tab, comp.phase, loadComponents])
+
+      var checkCli = React.useCallback(async function () {
+        var request = ++cliRequestRef.current
+        // Only ask about the CLI skills that are actually on this page.
+        var rows = (state.data && state.data.skills && state.data.skills.rows) || []
+        var names = rows.filter(function (row) { return row.cli }).map(function (row) { return row.name })
+        setCli(function (prev) { return Object.assign({}, prev, { checking: true, error: null }) })
+        try {
+          var value = await call('skill.cliCheck', { names: names })
+          if (!aliveRef.current || request !== cliRequestRef.current) return
+          setCli({ checking: false, updates: (value && value.updates) || {}, at: (value && value.at) || null, error: null })
+        } catch (error) {
+          if (!aliveRef.current || request !== cliRequestRef.current) return
+          setCli(function (prev) { return Object.assign({}, prev, { checking: false, error: String((error && error.message) || error) }) })
+        }
+      }, [state.data])
+
+      // Opening the Skill tab checks CLI-managed skills once; the update buttons light up from the result.
+      React.useEffect(function () {
+        if (tab !== 'skills' || state.phase !== 'ready') return
+        if (cli.at || cli.checking) return
+        checkCli()
+      }, [tab, state.phase, cli.at, cli.checking, checkCli])
 
       // `/` focuses the search box, the way host lists do.
       React.useEffect(function () {
@@ -1031,8 +1089,43 @@ window.__ModuleLoader__.load({
         if (!aliveRef.current) return
         setOperation(null)
         setPending(function (p) { var n = Object.assign({}, p); delete n[key]; return n })
-        if (outcome === 'ok') notify('ok', text.cliUpdated.replace('{name}', row.name))
+        if (outcome === 'ok') {
+          notify('ok', text.cliUpdated.replace('{name}', row.name))
+          // Re-check after updating so the button reflects the new state.
+          setCli(function (prev) { return Object.assign({}, prev, { at: null }) })
+        }
         else if (outcome === 'busy') notify('error', text.busyWrite)
+      }
+
+      /**
+       * Install one skill with the skills CLI. This is the only install path the panel
+       * offers; other sources (local files, other agents) belong to a chat request.
+       */
+      function openAddSkill() { setAddState({ repo: '', skill: '', phase: 'idle', error: null }) }
+      function patchAdd(patch) { setAddState(function (cur) { return cur ? Object.assign({}, cur, patch) : cur }) }
+      async function submitAddSkill() {
+        var cur = addState
+        if (!cur || cur.phase === 'installing' || writing) return
+        var repo = String(cur.repo || '').trim()
+        var skill = String(cur.skill || '').trim()
+        if (!repo) { patchAdd({ error: text.repoRequired }); return }
+        if (!skill) { patchAdd({ error: text.skillRequired }); return }
+        patchAdd({ phase: 'installing', error: null })
+        setOperation(text.installing)
+        var failure = null
+        var outcome = await withWrite(async function () {
+          try { await call('skill.cliAdd', { repo: repo, skill: skill }) }
+          catch (error) { failure = String((error && error.message) || error); throw error }
+        })
+        if (!aliveRef.current) return
+        setOperation(null)
+        if (outcome === 'ok') {
+          setAddState(null)
+          setCli(function (prev) { return Object.assign({}, prev, { at: null }) })
+          notify('ok', text.installed.replace('{name}', skill))
+        } else {
+          patchAdd({ phase: 'idle', error: failure || text.installFailed })
+        }
       }
 
       /* npm components */
@@ -1290,12 +1383,14 @@ window.__ModuleLoader__.load({
         var busy = Boolean(pending[key])
         var tags = []
         var actions = []
+        var cliUpdate = kind === 'skills' && Boolean(row.cli) && Boolean(cli.updates && cli.updates[row.name] && cli.updates[row.name].updateAvailable)
         var editable = kind === 'skills' ? row.writable && !row.linked && !row.cli && row.editable !== false : kind !== 'tools' && !(kind === 'mcp' && row.external)
 
         if (kind === 'skills') {
           if (row.linked) tags.push(h(Tag, { key: 'link', tone: 'quiet' }, h(Icon, { name: 'plug', size: 11 }), text.linked))
           else if (row.cli) tags.push(h(Tag, { key: 'cli', tone: 'quiet' }, text.cliManaged))
           else if (!row.writable) tags.push(h(Tag, { key: 'ro' }, h(Icon, { name: 'lock', size: 11 }), text.readOnly))
+          if (cliUpdate) tags.push(h(Tag, { key: 'up', tone: 'ok' }, text.online.updateAvailable))
           if (row.invalid) tags.push(h(Tag, { key: 'inv', tone: 'warn' }, text.invalid))
           if (!row.userInvocable) tags.push(h(Tag, { key: 'uo' }, text.userOff))
           tags.push(h(Tag, { key: 'src', tone: 'quiet' }, row.source || row.provider))
@@ -1319,7 +1414,11 @@ window.__ModuleLoader__.load({
           // Managed elsewhere: view is useful, edits/deletes are not ours to make.
           actions.push(h(IconButton, { key: 'view', icon: 'skill', label: text.view, onClick: function () { openDraft(kind, row) } }))
           if (row.cli) {
-            actions.push(h(Button, { key: 'cli-update', icon: 'refresh', disabled: writing, onClick: function () { updateCliSkill(row) } }, text.online.update))
+            actions.push(h(Button, { key: 'cli-update', icon: 'refresh', variant: cliUpdate ? 'primary' : null,
+              disabled: writing || pending[rowKey('skills', row)] || !cliUpdate,
+              title: cliUpdate ? text.online.update : text.cliUpToDate,
+              onClick: function () { updateCliSkill(row) } },
+              pending[rowKey('skills', row)] ? text.cliUpdatingShort : text.online.update))
           }
         }
 
@@ -1637,6 +1736,29 @@ window.__ModuleLoader__.load({
           draft.kind === 'skills' ? h(SkillForm, formProps) : draft.kind === 'mcp' ? h(McpForm, formProps) : h(PromptForm, formProps))
       }
 
+      var addDrawer = addState ? h(Drawer, {
+        title: text.addSkill, note: text.addSkillNote, icon: 'plus', closeLabel: text.close,
+        closeDisabled: addState.phase === 'installing', blocked: addState.phase === 'installing',
+        onClose: function () { if (addState.phase !== 'installing') setAddState(null) },
+        onSave: submitAddSkill, saveDisabled: addState.phase === 'installing',
+        banner: addState.error
+          ? h('div', { className: 'sw-banner sw-source-error', role: 'alert' }, h(Icon, { name: 'warn' }), h('span', null, addState.error))
+          : null,
+        footHint: '',
+        footer: [
+          h(Button, { key: 'cancel', disabled: addState.phase === 'installing', onClick: function () { setAddState(null) } }, text.cancel),
+          h(Button, { key: 'install', variant: 'primary', disabled: addState.phase === 'installing', onClick: submitAddSkill },
+            addState.phase === 'installing' ? text.installing : text.install),
+        ],
+      },
+        h(Field, { id: 'sw-add-repo', label: text.repoLabel, hint: text.repoHint },
+          h(Input, { id: 'sw-add-repo', mono: true, autoFocus: true, value: addState.repo, disabled: addState.phase === 'installing',
+            placeholder: 'cloudflare/skills', onChange: function (value) { patchAdd({ repo: value }) } })),
+        h(Field, { id: 'sw-add-skill', label: text.skillLabel, hint: text.skillHint },
+          h(Input, { id: 'sw-add-skill', mono: true, value: addState.skill, disabled: addState.phase === 'installing',
+            placeholder: 'cf-cli', onChange: function (value) { patchAdd({ skill: value }) } })),
+        h('p', { className: 'sw-group-hint' }, text.otherMethodsHint)) : null
+
       var toolsDrawer = toolDetail ? h(Drawer, {
         title: text.tabs.tools, subtitle: toolDetail.name, icon: 'plug', closeLabel: text.close,
         onClose: function () { setToolDetail(null) },
@@ -1660,7 +1782,10 @@ window.__ModuleLoader__.load({
             canCreate ? h(Button, {
               variant: 'primary', icon: 'plus', disabled: writing, title: text.addHint[tab],
               onClick: function () { openDraft(tab, null) },
-            }, text.add[tab]) : null)),
+            }, text.add[tab]) : null,
+            tab === 'skills' ? h(Button, {
+              variant: 'primary', icon: 'plus', disabled: writing, title: text.addSkillHint, onClick: openAddSkill,
+            }, text.addSkill) : null)),
 
         h('div', { className: 'sw-body' },
           h('nav', { className: 'sw-tabs', role: 'tablist' },
@@ -1716,7 +1841,7 @@ window.__ModuleLoader__.load({
 
           content),
 
-        drawer, toolsDrawer,
+        drawer, addDrawer, toolsDrawer,
 
         confirm ? h(Dialog, {
           title: confirm.kind === 'source' ? text.online.removeSourceTitle

@@ -29,7 +29,7 @@ import { homedir } from 'node:os'
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { createSourcesManager, serializeSkills, parseSkillMetadata } from './skills-sources.js'
 import { createComponents } from './components.js'
-import { readCliSkills, updateCliSkill } from './cli-skills.js'
+import { readCliSkills, updateCliSkill, addCliSkill, checkCliUpdates } from './cli-skills.js'
 
 /** This plugin's package name: the Loader row name and the client module id. */
 export const name = '@local/dsh-skills-center'
@@ -459,6 +459,28 @@ async function updateCliManagedSkill(ctx, input) {
   return { name: skillName, output: tail }
 }
 
+/** Which CLI-managed skills have a newer commit upstream. Read-only; no files are touched. */
+async function checkCliManagedSkills(ctx, input) {
+  const names = Array.isArray(input.names) ? input.names.filter((name) => typeof name === 'string') : undefined
+  const updates = await checkCliUpdates(homedir(), { names })
+  return { at: new Date().toISOString(), updates }
+}
+
+/** Install exactly one skill with the skills CLI; every other install path is a chat task. */
+async function addCliManagedSkill(ctx, input) {
+  const repo = String(input.repo || '').trim()
+  const skill = String(input.skill || '').trim()
+  if (!repo) throw new Error('请填写 GitHub 仓库')
+  if (!skill) throw new Error('请填写要安装的技能名（或 * 安装全部）')
+  const result = await addCliSkill({ repo, skill, home: homedir() })
+  if (!result.ok) {
+    const tail = result.output ? `\n${result.output.slice(-800)}` : ''
+    throw new Error(`${result.error}${tail}`)
+  }
+  const tail = result.output ? result.output.slice(-1200) : ''
+  return { repo: result.repo, skill: result.skill, output: tail }
+}
+
 /* ── MCP servers ──────────────────────────────────────────────────────────────────────────────────────────── */
 
 function groupEntry(ctx) {
@@ -844,6 +866,8 @@ const ACTIONS = {
   'skill.remove': removeSkill,
   'skill.setInvocation': setSkillInvocation,
   'skill.cliUpdate': updateCliManagedSkill,
+  'skill.cliCheck': checkCliManagedSkills,
+  'skill.cliAdd': addCliManagedSkill,
   'source.search': (ctx, input) => sourcesManager(ctx).search(input),
   'source.preview': (ctx, input) => sourcesManager(ctx).preview(input),
   'source.add': (ctx, input) => sourcesManager(ctx).add(input),
@@ -871,7 +895,7 @@ export async function dispatch(ctx, action, payload) {
   try {
     const invoke = () => handler(ctx, payload ?? {})
     // Long network/subprocess work stays off the skills write queue so the catalog keeps answering.
-    const UNSERIALIZED = new Set(['source.search', 'component.list', 'component.update', 'skill.cliUpdate'])
+    const UNSERIALIZED = new Set(['source.search', 'component.list', 'component.update', 'skill.cliUpdate', 'skill.cliCheck', 'skill.cliAdd'])
     const value = !UNSERIALIZED.has(action) && (action === 'catalog' || action.startsWith('skill.') || action.startsWith('source.')) ? await serializeSkills(invoke) : await invoke()
     return { ok: true, value }
   } catch (error) {

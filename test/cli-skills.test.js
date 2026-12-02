@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { EventEmitter } from 'node:events'
-import { parseCliLock, readCliSkills, stripProxyConfig, updateCliSkill } from '../cli-skills.js'
+import { addCliSkill, checkCliUpdates, normalizeRepo, parseCliLock, readCliSkills, stripProxyConfig, updateCliSkill } from '../cli-skills.js'
 
 const lock = (skills) => JSON.stringify({ version: 3, skills })
 
@@ -101,4 +101,61 @@ test('a failing CLI exit surfaces as an error', async (t) => {
   assert.equal(result.ok, false)
   assert.match(result.error, /退出码 1/)
   assert.match(result.output, /clone failed/)
+})
+
+test('repo input is normalised and rejects anything that is not a GitHub repo', () => {
+  assert.equal(normalizeRepo('cloudflare/skills'), 'cloudflare/skills')
+  assert.equal(normalizeRepo('https://github.com/cloudflare/skills'), 'cloudflare/skills')
+  assert.equal(normalizeRepo('https://github.com/cloudflare/skills.git'), 'cloudflare/skills')
+  assert.throws(() => normalizeRepo('cloudflare'), /owner\/repo/)
+  assert.throws(() => normalizeRepo('https://gitlab.com/a/b'), /owner\/repo/)
+  assert.throws(() => normalizeRepo('a/b; rm -rf /'), /owner\/repo/)
+})
+
+test('adding a skill runs the CLI with the universal target', async (t) => {
+  const home = await mkdtemp(join(tmpdir(), 'dsh-cli-skill-test-'))
+  t.after(() => rm(home, { recursive: true, force: true }))
+  const record = []
+  const result = await addCliSkill({ repo: 'https://github.com/cloudflare/skills', skill: 'cf-cli', home, spawn: fakeSpawn(record) })
+  assert.equal(result.ok, true)
+  assert.equal(result.repo, 'cloudflare/skills')
+  const line = [record[0].command].concat(record[0].args).join(' ')
+  assert.match(line, /add cloudflare\/skills --skill cf-cli -g -a universal -y --copy$/)
+  await assert.rejects(addCliSkill({ repo: 'a/b', skill: '../x', home, spawn: fakeSpawn([]) }), /技能名不合法/)
+  await assert.rejects(addCliSkill({ repo: 'bad', skill: 'x', home, spawn: fakeSpawn([]) }), /owner\/repo/)
+})
+
+test('update check compares the lock commit with the newest upstream commit', async () => {
+  const home = await mkdtemp(join(tmpdir(), 'dsh-cli-skill-test-'))
+  try {
+    await mkdir(join(home, '.agents'), { recursive: true })
+    await writeFile(join(home, '.agents', '.skill-lock.json'), lock({
+      'cf-cli': { source: 'cloudflare/skills', skillPath: 'skills/cf-cli/SKILL.md', commit: 'old' },
+      'find-skills': { source: 'vercel-labs/skills', skillPath: 'skills/find-skills/SKILL.md', commit: 'same' },
+      broken: { source: 'not-a-repo', skillPath: '', commit: 'x' },
+    }))
+    const calls = []
+    const doFetch = async (url) => {
+      calls.push(String(url))
+      const isCf = String(url).includes('cloudflare')
+      return { ok: true, async json() { return [{ sha: isCf ? 'new' : 'same' }] } }
+    }
+    const result = await checkCliUpdates(home, { doFetch })
+    assert.equal(result['cf-cli'].updateAvailable, true)
+    assert.equal(result['find-skills'].updateAvailable, false)
+    assert.equal(result.broken.updateAvailable, false)
+    assert.match(result.broken.reason, /unknown source/)
+    assert(calls.some((url) => url.includes('/repos/cloudflare/skills/commits?path=skills%2Fcf-cli')))
+  } finally { await rm(home, { recursive: true, force: true }) }
+})
+
+test('a rate-limited update check reports the reason without claiming an update', async () => {
+  const home = await mkdtemp(join(tmpdir(), 'dsh-cli-skill-test-'))
+  try {
+    await mkdir(join(home, '.agents'), { recursive: true })
+    await writeFile(join(home, '.agents', '.skill-lock.json'), lock({ 'cf-cli': { source: 'a/b', commit: 'x' } }))
+    const result = await checkCliUpdates(home, { doFetch: async () => ({ ok: false, status: 403 }) })
+    assert.equal(result['cf-cli'].updateAvailable, false)
+    assert.match(result['cf-cli'].reason, /rate limited/)
+  } finally { await rm(home, { recursive: true, force: true }) }
 })
