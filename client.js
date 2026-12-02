@@ -1,4 +1,4 @@
-/*! @local/dsh-skills-center 1.9.7 client half: the 技能中心 sidebar entry and the management panel. */
+/*! @local/dsh-skills-center 2.0.0 client half: the 技能中心 sidebar entry and the management panel. */
 window.__ModuleLoader__.load({
   id: '@local/dsh-skills-center',
   factory: (require) => {
@@ -124,7 +124,7 @@ window.__ModuleLoader__.load({
           noPreviewMatches: '没有匹配的技能', clearPreviewFilter: '清除筛选', selectedHint: '新增技能默认停用，添加后请在列表手动开启；已存在技能的状态不变。',
           linkNote: '粘贴 GitHub 或 skills.sh 链接，先预览再安装。', previewTitle: '确认技能', previewCount: function (n) { return '已解析 ' + n + ' 个技能' },
           installedPreviewHint: '已安装的技能可在此更新；安装按钮只处理勾选的未安装技能。',
-          localEmpty: '点击右上角「添加技能」，搜索 skills.sh 或粘贴技能链接。自己的技能也可以放入用户技能目录。',
+          localEmpty: '安装技能请在对话里直接告诉助手，例如「用 npx 安装 xxx」或「把某个 GitHub 仓库的 skill 装上」，装好后会自动出现在这里。',
           searchRequired: '先输入搜索关键词。', previewFailed: '未能读取技能，请重试或更换链接。',
           note: '按在线来源管理 Skill；安装后保存在本地，可独立启停和更新。',
           emptyTitle: '还没有在线来源', empty: '点击右上角「添加技能」，搜索 skills.sh 或从 GitHub、skills.sh 链接选择安装。',
@@ -273,7 +273,7 @@ window.__ModuleLoader__.load({
           noPreviewMatches: 'No matching skills', clearPreviewFilter: 'Clear filter', selectedHint: 'New skills stay disabled until you enable them in the list. Existing skills keep their enabled state.',
           linkNote: 'Paste a GitHub or skills.sh link, then review before installing.', previewTitle: 'Review skills', previewCount: function (n) { return n + ' skills ready to review' },
           installedPreviewHint: 'Installed skills can be updated here. Install only handles selected, uninstalled skills.',
-          localEmpty: 'Use “Add skill” in the top-right to search skills.sh or paste a link. You can also author skills in your user skill directory.',
+          localEmpty: 'Ask the assistant in chat to install a skill — for example "install xxx with npx" or "add the skill from this GitHub repo". It appears here once installed.',
           searchRequired: 'Enter a search keyword first.', previewFailed: 'Could not read this skill. Retry or use another link.',
           note: 'Manage skills by online source. Installed skills are stored locally and can be toggled or updated individually.',
           emptyTitle: 'No online sources yet', empty: 'Use “Add skill” in the top-right to search skills.sh or install from a GitHub or skills.sh link.',
@@ -796,8 +796,6 @@ window.__ModuleLoader__.load({
       var saving = savingState[0], setSaving = savingState[1]
       var toastState = React.useState(null)
       var toast = toastState[0], setToast = toastState[1]
-      var sourceDraftState = React.useState(null)
-      var sourceDraft = sourceDraftState[0], setSourceDraft = sourceDraftState[1]
       var writingState = React.useState(false)
       var writing = writingState[0], setWriting = writingState[1]
       var operationState = React.useState(null)
@@ -816,16 +814,12 @@ window.__ModuleLoader__.load({
       var aliveRef = React.useRef(true)
       var searchRef = React.useRef(null)
       var toastTimer = React.useRef(null)
-      var sourceRequestRef = React.useRef(0)
-      var sourceReadAbortRef = React.useRef(null)
       var compRequestRef = React.useRef(0)
 
       React.useEffect(function () {
         aliveRef.current = true
         return function () {
           aliveRef.current = false
-          sourceRequestRef.current += 1
-          if (sourceReadAbortRef.current) sourceReadAbortRef.current.abort()
           if (toastTimer.current) clearTimeout(toastTimer.current)
         }
       }, [])
@@ -896,7 +890,7 @@ window.__ModuleLoader__.load({
       // `/` focuses the search box, the way host lists do.
       React.useEffect(function () {
         function onKey(event) {
-          if (event.key !== '/' || draft || confirm || sourceDraft || toolDetail) return
+          if (event.key !== '/' || draft || confirm || toolDetail) return
           var target = event.target
           if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return
           if (!searchRef.current) return
@@ -905,7 +899,7 @@ window.__ModuleLoader__.load({
         }
         window.addEventListener('keydown', onKey)
         return function () { window.removeEventListener('keydown', onKey) }
-      }, [draft, confirm, sourceDraft, toolDetail])
+      }, [draft, confirm, toolDetail])
 
       /**
        * One write at a time: a ref answers synchronously, the state drives rendering.
@@ -978,185 +972,6 @@ window.__ModuleLoader__.load({
         return Object.assign({}, source, { visible: source.skills.filter(function (row) { return matches(row, source) }) })
       }).filter(function (source) { return source.visible.length > 0 })
 
-      function cancelSourceRead() {
-        sourceRequestRef.current += 1
-        if (sourceReadAbortRef.current) sourceReadAbortRef.current.abort()
-        sourceReadAbortRef.current = null
-      }
-      function beginSourceRead() {
-        cancelSourceRead()
-        var controller = new AbortController()
-        sourceReadAbortRef.current = controller
-        return { id: sourceRequestRef.current, controller: controller }
-      }
-      function readIsCurrent(request) {
-        return aliveRef.current && request.id === sourceRequestRef.current && !request.controller.signal.aborted
-      }
-      function openSource(source, selectedName) {
-        cancelSourceRead()
-        setSourceDraft({ mode: source ? 'link' : 'search', url: source ? source.url : '', phase: 'idle',
-          preview: source && selectedName ? { source: source, skills: source.availableSkills || source.skills || [] } : null,
-          selected: selectedName ? [selectedName] : [], associate: false, error: null, notice: null, failedAdd: null, addingKey: null,
-          directoryQuery: '', searchPhase: 'idle', results: [], searchedQuery: '', searchError: null, previewFilter: '', picked: null })
-      }
-      function returnToSkillList() {
-        if (sourceDraft && sourceDraft.phase === 'installing') return
-        cancelSourceRead()
-        setSourceDraft(null)
-        setTab('skills')
-        setQuery('')
-        setFilter('all')
-      }
-      async function addDirectorySkill(skill) {
-        if (!sourceDraft || sourceDraft.phase !== 'idle' || writing || lockRef.current || skill.installed || skill.supported === false) return
-        cancelSourceRead()
-        var key = skill.url || skill.id
-        patchSource({ phase: 'installing', addingKey: key, error: null, failedAdd: null, notice: null, searchPhase: 'ready' })
-        setOperation(text.online.adding + ' ' + skill.name)
-        var result = null
-        var failure = null
-        var outcome = await withWrite(async function () {
-          try { result = await call('source.add', { url: skill.url }) }
-          catch (error) { failure = String(error.message || error); throw error }
-        })
-        if (!aliveRef.current) return
-        setOperation(null)
-        if (outcome === 'ok') {
-          setSourceDraft(function (cur) {
-            if (!cur) return cur
-            return Object.assign({}, cur, {
-              phase: 'idle', addingKey: null, failedAdd: null, error: null,
-              notice: result.name + ' · ' + (result.added ? text.online.addedDisabled : text.online.alreadyAdded),
-              results: cur.results.map(function (item) {
-                return item.url === skill.url || (skill.id && item.id === skill.id)
-                  ? Object.assign({}, item, { installed: true, installedName: result.name }) : item
-              }),
-            })
-          })
-          if (result.sourceId) setCollapsed(function (prev) { return Object.assign({}, prev, { [result.sourceId]: false }) })
-        } else {
-          patchSource({ phase: 'idle', addingKey: null, failedAdd: skill, error: failure || text.busyWrite })
-        }
-      }
-      function closeSource() {
-        if (sourceDraft && sourceDraft.phase === 'installing') return
-        cancelSourceRead()
-        setSourceDraft(null)
-      }
-      function patchSource(patch) {
-        setSourceDraft(function (cur) { return cur ? Object.assign({}, cur, patch) : cur })
-      }
-      function changeSourceMode(mode) {
-        if (!sourceDraft || sourceDraft.phase === 'installing') return
-        cancelSourceRead()
-        patchSource({ mode: mode, preview: null, selected: [], associate: false, phase: 'idle', searchPhase: 'idle', error: null, searchError: null, notice: null, failedAdd: null, previewFilter: '', picked: null })
-      }
-      function changeDirectoryQuery(value) {
-        cancelSourceRead()
-        patchSource({ directoryQuery: value, phase: 'idle', searchPhase: 'idle', results: [], searchedQuery: '', searchError: null, error: null, notice: null, failedAdd: null })
-      }
-      function selectableSkill(skill, associate) {
-        return !skill.installed && (!skill.conflict || (skill.canAssociate && associate))
-      }
-      async function searchDirectory(event) {
-        if (event) event.preventDefault()
-        if (!sourceDraft || sourceDraft.phase === 'installing') return
-        var keyword = sourceDraft.directoryQuery.trim()
-        if (!keyword) { patchSource({ searchError: text.online.searchRequired }); return }
-        var request = beginSourceRead()
-        patchSource({ phase: 'idle', searchPhase: 'searching', searchError: null, error: null, preview: null, selected: [], picked: null, notice: null, failedAdd: null })
-        try {
-          var result = await call('source.search', { query: keyword }, request.controller.signal)
-          if (!readIsCurrent(request)) return
-          patchSource({ searchPhase: 'ready', results: Array.isArray(result.skills) ? result.skills : [], searchedQuery: keyword })
-        } catch (error) {
-          if (!readIsCurrent(request)) return
-          patchSource({ searchPhase: 'error', searchError: String((error && error.message) || text.online.searchError) })
-        } finally {
-          if (readIsCurrent(request)) sourceReadAbortRef.current = null
-        }
-      }
-      function sourceUrl(value) {
-        var url = String(value || '').trim()
-        if (/^(?:www\.)?(?:skills\.sh|github\.com)\//i.test(url)) url = 'https://' + url
-        else if (/^[\w.-]+\/[\w.-]+$/.test(url)) url = 'https://github.com/' + url
-        var parsed = new URL(url)
-        var host = parsed.hostname.toLowerCase()
-        var parts = parsed.pathname.split('/').filter(Boolean)
-        if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.port ||
-          (host !== 'github.com' && host !== 'skills.sh' && host !== 'www.skills.sh') ||
-          (host === 'github.com' ? parts.length < 2 : parts.length < 2 || parts.length > 3)) throw new Error(text.online.urlError)
-        return url
-      }
-      async function previewSource(value, picked) {
-        if (!sourceDraft || sourceDraft.phase === 'installing') return
-        var url
-        try { url = sourceUrl(typeof value === 'string' ? value : sourceDraft.url) }
-        catch (error) { patchSource({ error: text.online.urlError }); return }
-        var request = beginSourceRead()
-        patchSource({ url: url, phase: 'previewing', error: null, selected: [], preview: null, picked: picked || null, previewFilter: '', notice: null, failedAdd: null })
-        try {
-          var result = await call('source.preview', { url: url }, request.controller.signal)
-          if (!readIsCurrent(request)) return
-          var skills = result.skills || []
-          // Directory slugs are not installation names. Trust only names resolved by the preview.
-          var suggested = Array.isArray(result.selectedNames) ? result.selectedNames : skills.filter(function (skill) { return skill.selected === true }).map(function (skill) { return skill.name })
-          if (!suggested.length && skills.length === 1) suggested = [skills[0].name]
-          var selected = suggested.filter(function (name, i) {
-            return suggested.indexOf(name) === i && skills.some(function (skill) { return skill.name === name && selectableSkill(skill, false) })
-          })
-          patchSource({ preview: result, selected: selected, associate: false, phase: 'idle', error: null })
-        } catch (error) {
-          if (!readIsCurrent(request)) return
-          patchSource({ phase: 'idle', error: String((error && error.message) || text.online.previewFailed) })
-        } finally {
-          if (readIsCurrent(request)) sourceReadAbortRef.current = null
-        }
-      }
-      function backFromPreview() {
-        cancelSourceRead()
-        patchSource({ preview: null, selected: [], phase: 'idle', error: null, previewFilter: '', picked: null })
-      }
-      async function updatePreviewSkill(skill) {
-        if (!sourceDraft || sourceDraft.phase !== 'idle' || writing) return
-        var previous = sourceDraft
-        patchSource({ phase: 'installing', error: null })
-        setOperation(text.online.updating + ' ' + skill.name)
-        var failure = null
-        var outcome = await withWrite(async function () {
-          try { await call('skill.update', { name: skill.name }) }
-          catch (error) { failure = String(error.message || error); throw error }
-        })
-        if (!aliveRef.current) return
-        setOperation(null)
-        patchSource({ phase: 'idle', error: failure })
-        if (outcome === 'ok') {
-          notify('ok', text.online.updated)
-          // Re-read the preview after updating, rather than leaving stale update flags on screen.
-          await previewSource(previous.url, previous.picked)
-        } else if (outcome === 'busy') patchSource({ error: text.busyWrite })
-      }
-      async function installSource() {
-        var cur = sourceDraft
-        if (!cur || cur.phase !== 'idle' || !cur.preview || writing) return
-        var names = cur.selected.filter(function (name) {
-          return (cur.preview.skills || []).some(function (skill) { return skill.name === name && selectableSkill(skill, cur.associate) })
-        })
-        if (!names.length) { patchSource({ error: text.online.noneSelected }); return }
-        patchSource({ phase: 'installing', error: null })
-        setOperation(text.online.installing)
-        var outcome = await withWrite(async function () {
-          try {
-            await call('source.install', { token: cur.preview.token, url: cur.preview.source.url || cur.url,
-              names: names, enabled: false, associate: cur.associate })
-          } catch (error) { if (aliveRef.current) patchSource({ error: String(error.message || error) }); throw error }
-        })
-        if (!aliveRef.current) return
-        setOperation(null)
-        patchSource({ phase: 'idle' })
-        if (outcome === 'ok') { setSourceDraft(null); setTab('skills'); setQuery(''); setFilter('all'); notify('ok', text.online.installedDone) }
-        else if (outcome === 'busy') patchSource({ error: text.busyWrite })
-      }
       /** One action per source: refreshing re-reads upstream and updates the source record. */
       async function sourceAction(source) {
         if (writing) return
@@ -1308,21 +1123,21 @@ window.__ModuleLoader__.load({
       }
 
       // `N` opens the create drawer for the current tab, the counterpart of `/` for search.
+      // Skills are installed by the assistant through conversation, so this only covers other tabs.
       React.useEffect(function () {
         function onKey(event) {
-          if (draft || confirm || sourceDraft || toolDetail) return
+          if (draft || confirm || toolDetail) return
           if (event.metaKey || event.ctrlKey || event.altKey) return
           if (event.key !== 'n' && event.key !== 'N') return
           var target = event.target
           if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return
-          if ((tab !== 'skills' && !CREATABLE[tab]) || !supported[tab] || writing) return
+          if (!CREATABLE[tab] || !supported[tab] || writing) return
           event.preventDefault()
-          if (tab === 'skills') openSource(null)
-          else openDraft(tab, null)
+          openDraft(tab, null)
         }
         window.addEventListener('keydown', onKey)
         return function () { window.removeEventListener('keydown', onKey) }
-      }, [draft, confirm, sourceDraft, toolDetail, tab, writing, supported.skills, supported.mcp, supported.prompts, supported.tools])
+      }, [draft, confirm, toolDetail, tab, writing, supported.skills, supported.mcp, supported.prompts, supported.tools])
 
       function setField(key) {
         return function (value) {
@@ -1506,29 +1321,27 @@ window.__ModuleLoader__.load({
       }
 
       function renderOnlineRow(source, row) {
-        var installed = row.installed !== false
-        var on = installed && isOn('skills', row)
+        // The main list only ever contains installed rows; installing is done in conversation.
+        var on = isOn('skills', row)
         var busy = Boolean(pending[rowKey('skills', row)])
-        var tags = [h(Tag, { key: 'installed', tone: installed ? (on ? 'ok' : 'quiet') : 'quiet' }, installed ? (on ? text.on : text.off) : text.online.available)]
-        if (row.conflict && !installed) tags.push(h(Tag, { key: 'conflict', tone: 'warn' }, text.online.conflict))
+        var tags = [h(Tag, { key: 'installed', tone: on ? 'ok' : 'quiet' }, on ? text.on : text.off)]
         if (row.localModified) tags.push(h(Tag, { key: 'modified', tone: 'warn' }, text.online.modified))
         if (row.updateAvailable) tags.push(h(Tag, { key: 'update', tone: 'ok' }, text.online.updateAvailable))
         if (row.upstreamRemoved) tags.push(h(Tag, { key: 'removed', tone: 'warn' }, text.online.upstreamRemoved))
-        var actions = installed ? [
+        var actions = [
           h(IconButton, { key: 'view', icon: 'skill', label: text.view, disabled: writing, onClick: function () { openDraft('skills', row) } }),
           h(Button, { key: 'update', icon: 'refresh', disabled: writing || row.localModified || row.upstreamRemoved,
             title: row.localModified ? text.online.modified : undefined, onClick: function () { updateSkill(row) } }, text.online.update),
           h(IconButton, { key: 'remove', icon: 'trash', label: text.online.uninstall, danger: true, disabled: writing,
             onClick: function () { askRemove('skills', row) } }),
-        ] : [h(Button, { key: 'install', icon: 'plus', disabled: writing || Boolean(row.conflict && !row.canAssociate),
-          title: row.conflict || text.online.install, onClick: function () { openSource(source, row.conflict ? null : row.name) } }, row.canAssociate ? text.online.inspect : text.online.install)]
+        ]
         return h(Row, {
           key: source.id + ':' + row.name, kind: 'skills', icon: 'skill', mono: true, title: row.name,
           description: row.description, tags: tags, muted: !on, pending: busy, actions: actions,
-          openLabel: installed ? text.view : text.online.inspect,
-          onOpen: function () { if (installed) openDraft('skills', row); else openSource(source, row.conflict ? null : row.name) },
-          toggle: installed ? h(Switch, { checked: on, pending: busy, label: row.name + ': ' + text.fields.modelInvocable,
-            disabled: writing || !row.writable, onChange: function (next) { toggle('skills', row, next) } }) : null,
+          openLabel: text.view,
+          onOpen: function () { openDraft('skills', row) },
+          toggle: h(Switch, { checked: on, pending: busy, label: row.name + ': ' + text.fields.modelInvocable,
+            disabled: writing || !row.writable, onChange: function (next) { toggle('skills', row, next) } }),
         })
       }
       function setAllSourcesCollapsed(next) {
@@ -1685,8 +1498,8 @@ window.__ModuleLoader__.load({
       /* render */
 
       var tabs = ['skills', 'mcp', 'prompts', 'tools', 'components']
-      // Local skills keep their existing editors; online skills enter through source preview.
-      var canCreate = (tab === 'skills' || CREATABLE[tab]) && Boolean(supported[tab])
+      // Skills are installed by the assistant through conversation; only MCP and prompts have a local create form.
+      var canCreate = CREATABLE[tab] && Boolean(supported[tab])
       // An empty list is never "filtered": the empty state has to stay readable even when a search was typed.
       var filtering = (Boolean(needle) || filter !== 'all') && all.length > 0
       var content
@@ -1788,152 +1601,6 @@ window.__ModuleLoader__.load({
           draft.kind === 'skills' ? h(SkillForm, formProps) : draft.kind === 'mcp' ? h(McpForm, formProps) : h(PromptForm, formProps))
       }
 
-      var sourceDrawer = null
-      if (sourceDraft) {
-        var sourceBusy = sourceDraft.phase === 'installing'
-        var sourceReading = sourceDraft.phase === 'previewing'
-        var directoryBusy = sourceDraft.searchPhase === 'searching'
-        var preview = sourceDraft.preview
-        var previewSkills = preview ? preview.skills || [] : []
-        var previewNeedle = sourceDraft.previewFilter.trim().toLowerCase()
-        var previewVisible = previewSkills.filter(function (skill) {
-          return !previewNeedle || [skill.name, skill.description, skill.path].join(' ').toLowerCase().indexOf(previewNeedle) !== -1
-        })
-        var selectedCount = sourceDraft.selected.length
-        var searchMode = sourceDraft.mode === 'search'
-        var directoryResults = null
-        if (searchMode && !preview) {
-          if (directoryBusy) {
-            directoryResults = h('div', { className: 'sw-directory-state', role: 'status', 'aria-live': 'polite' },
-              h(Icon, { name: 'refresh', size: 20 }), h('p', null, text.online.searching))
-          } else if (sourceDraft.searchPhase === 'error') {
-            directoryResults = h('div', { className: 'sw-directory-state is-error', role: 'alert' },
-              h(Icon, { name: 'warn', size: 20 }), h('p', null, sourceDraft.searchError || text.online.searchError),
-              h(Button, { disabled: sourceBusy, onClick: searchDirectory }, text.retry))
-          } else if (sourceDraft.searchPhase === 'ready' && !sourceDraft.results.length) {
-            directoryResults = h(EmptyState, { icon: 'search', title: text.online.searchEmpty, text: text.online.searchEmptyHint })
-          } else if (sourceDraft.results.length) {
-            directoryResults = h('section', { className: 'sw-directory-results', 'aria-label': text.online.searchMode },
-              h('div', { className: 'sw-directory-summary', role: 'status', 'aria-live': 'polite' },
-                h('span', null, text.online.results(sourceDraft.results.length)), h('span', null, sourceDraft.searchedQuery)),
-              h('ul', { className: 'sw-directory-list' }, sourceDraft.results.map(function (skill) {
-                var supportedResult = skill.supported !== false && Boolean(skill.url)
-                var installations = Number(skill.installs)
-                return h('li', { key: skill.id || skill.url || [skill.source, skill.name].join(':'), className: 'sw-directory-card' },
-                  h('div', { className: 'sw-directory-card-main' },
-                    h('div', { className: 'sw-directory-card-title' },
-                      h('strong', null, skill.name)),
-                    h('div', { className: 'sw-directory-card-meta' },
-                      h('span', { className: 'sw-mono' }, skill.source),
-                      Number.isFinite(installations) && installations >= 0 ? h('span', null, text.online.installs(installations)) : null),
-                    !supportedResult ? h('p', { className: 'sw-directory-unsupported' }, skill.unsupportedReason || text.online.unsupportedResult) : null),
-                  h('div', { className: 'sw-directory-card-actions' },
-                    h(Button, { disabled: sourceBusy || sourceReading || writing || !supportedResult || skill.installed,
-                      icon: skill.installed ? 'check' : 'plus',
-                      onClick: function () { addDirectorySkill(skill) } }, sourceDraft.addingKey === (skill.url || skill.id) ? text.online.adding : skill.installed ? text.online.resultInstalled : text.online.resultPreview),
-                    skill.installed ? h(IconButton, { icon: 'skill', label: text.view + ': ' + skill.name, disabled: sourceBusy || sourceReading || writing,
-                      onClick: function () { previewSource(skill.url, skill) } }) : null))
-              })))
-          } else {
-            directoryResults = h(EmptyState, { icon: 'search', title: text.online.searchStart, text: text.online.searchStartHint })
-          }
-        }
-        sourceDrawer = h(Drawer, {
-          title: preview ? text.online.previewTitle : text.online.add,
-          subtitle: preview ? preview.source.label : null,
-          note: preview ? text.online.selectedHint : searchMode ? text.online.searchNote : text.online.linkNote,
-          className: 'sw-add-drawer', icon: preview ? 'skill' : searchMode ? 'search' : 'plus',
-          closeLabel: text.close, closeDisabled: sourceBusy, blocked: sourceBusy, onClose: closeSource,
-          onSave: installSource, saveDisabled: sourceBusy || sourceReading || !preview || !selectedCount,
-          banner: sourceBusy ? h('div', { className: 'sw-banner', role: 'status', 'aria-live': 'polite' }, h(Icon, { name: 'refresh' }),
-            h('span', null, operation || text.online.installing)) : null,
-          footHint: preview ? text.online.selected(selectedCount) : '',
-          // Without a preview or a notice the footer would only repeat the header close.
-          footer: preview || sourceDraft.notice ? [
-            h('span', { key: 'gap', className: 'sw-grow' }),
-            h(Button, { key: 'cancel', disabled: sourceBusy, onClick: !preview && sourceDraft.notice ? returnToSkillList : closeSource },
-              preview ? text.cancel : sourceDraft.notice ? text.online.returnToList : text.close),
-            preview ? h(Button, { key: 'install', variant: 'primary', disabled: sourceBusy || sourceReading || writing || !selectedCount, onClick: installSource },
-              sourceBusy ? text.saving : text.online.installSelected) : null,
-          ] : null,
-        },
-          !preview ? h('div', { className: 'sw-add-modes' }, h(Segmented, {
-            label: text.online.add, value: sourceDraft.mode, disabled: sourceBusy,
-            options: [{ value: 'search', label: text.online.searchMode }, { value: 'link', label: text.online.linkMode }], onChange: changeSourceMode,
-          })) : h('div', { className: 'sw-preview-back' }, h(Button, { disabled: sourceBusy, onClick: backFromPreview }, searchMode ? text.online.backSearch : text.online.backLink)),
-          !preview && searchMode ? h('form', { className: 'sw-discovery-form', onSubmit: searchDirectory },
-            h(Field, { id: 'sw-directory-query', label: text.online.searchLabel,
-              error: sourceDraft.searchPhase !== 'error' ? sourceDraft.searchError : null },
-              h('div', { className: 'sw-source-input' },
-                h(Input, { id: 'sw-directory-query', value: sourceDraft.directoryQuery, autoFocus: true, disabled: sourceBusy,
-                  placeholder: text.online.searchPlaceholder, onChange: changeDirectoryQuery }),
-                h(Button, { type: 'submit', variant: 'primary', icon: 'search', disabled: sourceBusy || sourceReading || directoryBusy || !sourceDraft.directoryQuery.trim() }, text.online.searchSubmit)))) : null,
-          !preview && !searchMode ? h('form', { className: 'sw-discovery-form', onSubmit: function (event) { event.preventDefault(); previewSource() } },
-            h(Field, { id: 'sw-source-url', label: text.online.url, hint: text.online.urlHint },
-              h('div', { className: 'sw-source-input' },
-                h(Input, { id: 'sw-source-url', mono: true, value: sourceDraft.url, autoFocus: true, disabled: sourceBusy,
-                  placeholder: 'https://skills.sh/cloudflare/skills/cloudflare',
-                  onChange: function (url) { cancelSourceRead(); patchSource({ url: url, phase: 'idle', preview: null, selected: [], error: null }) } }),
-                h(Button, { type: 'submit', variant: 'primary', disabled: sourceBusy || sourceReading || !sourceDraft.url.trim() }, text.online.preview)))) : null,
-          sourceReading ? h('div', { className: 'sw-banner', role: 'status', 'aria-live': 'polite' }, h(Icon, { name: 'refresh' }),
-            h('span', null, text.online.previewing)) : null,
-          sourceDraft.notice ? h('div', { className: 'sw-banner', role: 'status', 'aria-live': 'polite' }, h(Icon, { name: 'check' }), h('span', null, sourceDraft.notice)) : null,
-          sourceDraft.error ? h('div', { className: 'sw-banner sw-source-error', role: 'alert' }, h(Icon, { name: 'warn' }), h('span', null, sourceDraft.error),
-            !preview ? h(Button, { disabled: sourceBusy || sourceReading, onClick: function () {
-              if (sourceDraft.failedAdd) addDirectorySkill(sourceDraft.failedAdd)
-              else previewSource(sourceDraft.url, sourceDraft.picked)
-            } }, text.retry) : null) : null,
-          !preview && searchMode ? h('div', { className: 'sw-discovery-pane' + (sourceDraft.results.length ? '' : ' is-centered') }, directoryResults) : null,
-          preview ? h('section', { className: 'sw-source-preview' },
-            h('div', { className: 'sw-preview-source' },
-              h('div', { className: 'sw-preview-source-heading' }, h('strong', null, preview.source.label), h('span', null, text.online.previewCount(previewSkills.length))),
-              h('div', { className: 'sw-source-meta' },
-                h('a', { href: preview.source.url, target: '_blank', rel: 'noopener noreferrer' }, preview.source.url),
-                preview.source.ref ? h('span', null, preview.source.ref) : null,
-                preview.source.commit ? h('code', { title: preview.source.commit }, preview.source.commit.slice(0, 8)) : null)),
-            h('div', { className: 'sw-preview-tools' },
-              h(Input, { id: 'sw-preview-filter', value: sourceDraft.previewFilter, disabled: sourceBusy, autoFocus: true,
-                ariaLabel: text.online.previewFilter, placeholder: text.online.previewFilter, onChange: function (value) { patchSource({ previewFilter: value }) } }),
-              h('div', { className: 'sw-selection-toolbar' },
-                h(Button, { disabled: sourceBusy || !previewVisible.some(function (skill) { return selectableSkill(skill, sourceDraft.associate) }), onClick: function () {
-                  var names = sourceDraft.selected.slice()
-                  previewVisible.forEach(function (skill) { if (selectableSkill(skill, sourceDraft.associate) && names.indexOf(skill.name) === -1) names.push(skill.name) })
-                  patchSource({ selected: names, error: null })
-                } }, text.online.visibleSelect),
-                h(Button, { disabled: sourceBusy || !selectedCount, onClick: function () { patchSource({ selected: [], error: null }) } }, text.online.clearSelection))),
-            previewSkills.some(function (skill) { return skill.canAssociate })
-              ? h('div', { className: 'sw-settings' }, h(SettingRow, { label: text.online.associate, hint: text.online.associateHint,
-                checked: sourceDraft.associate, disabled: sourceBusy, onChange: function (associate) {
-                  patchSource({ associate: associate, selected: sourceDraft.selected.filter(function (name) {
-                    return previewSkills.some(function (skill) { return skill.name === name && selectableSkill(skill, associate) })
-                  }) })
-                } })) : null,
-            previewVisible.length ? h('ul', { className: 'sw-source-choices' }, previewVisible.map(function (skill) {
-              var selectable = selectableSkill(skill, sourceDraft.associate)
-              return h('li', { key: skill.path || skill.name, className: 'sw-source-choice' + (sourceDraft.selected.indexOf(skill.name) !== -1 ? ' is-selected' : '') },
-                h('label', null,
-                  h('input', { type: 'checkbox', checked: sourceDraft.selected.indexOf(skill.name) !== -1,
-                    disabled: sourceBusy || !selectable, onChange: function (event) {
-                      var selected = sourceDraft.selected.filter(function (name) { return name !== skill.name })
-                      if (event.target.checked) selected.push(skill.name)
-                      patchSource({ selected: selected, error: null })
-                    } }),
-                  h('span', { className: 'sw-source-choice-text' },
-                    h('span', { className: 'sw-source-choice-title' }, h('strong', { className: 'sw-mono' }, skill.name),
-                      skill.installed || skill.conflict ? h(Tag, { tone: skill.conflict ? 'warn' : 'quiet' }, skill.installed ? text.online.installed : text.online.conflict) : null),
-                    h('span', { className: 'sw-source-choice-description' }, skill.description),
-                    skill.path ? h('span', { className: 'sw-source-choice-path sw-mono' }, skill.path) : null,
-                    skill.conflict ? h('span', { className: 'sw-source-choice-warning' }, typeof skill.conflict === 'string' ? skill.conflict : text.online.conflictHint) : null)),
-                skill.installed ? h(Button, { className: 'sw-preview-update', icon: 'refresh',
-                  disabled: sourceBusy || writing || skill.localModified || skill.upstreamRemoved,
-                  title: skill.localModified ? text.online.modified : skill.upstreamRemoved ? text.online.upstreamRemoved : undefined,
-                  onClick: function () { updatePreviewSkill(skill) } }, text.online.update) : null)
-            })) : h(EmptyState, { icon: 'search', title: previewNeedle ? text.online.noPreviewMatches : text.online.noSkills,
-              text: previewNeedle ? text.emptySearchText : text.online.noneSelected,
-              action: previewNeedle ? h(Button, { onClick: function () { patchSource({ previewFilter: '' }) } }, text.online.clearPreviewFilter) : null }),
-            previewSkills.some(function (skill) { return skill.installed }) ? h('p', { className: 'sw-field-hint' }, text.online.installedPreviewHint) : null) : null)
-      }
-
       var toolsDrawer = toolDetail ? h(Drawer, {
         title: text.tabs.tools, subtitle: toolDetail.name, icon: 'plug', closeLabel: text.close,
         onClose: function () { setToolDetail(null) },
@@ -1955,9 +1622,9 @@ window.__ModuleLoader__.load({
               onClick: function () { if (tab === 'components') loadComponents({ force: true }); else load(false) },
             }),
             canCreate ? h(Button, {
-              variant: 'primary', icon: 'plus', disabled: writing, title: tab === 'skills' ? text.online.addHint : text.addHint[tab],
-              onClick: function () { if (tab === 'skills') openSource(null); else openDraft(tab, null) },
-            }, tab === 'skills' ? text.online.add : text.add[tab]) : null)),
+              variant: 'primary', icon: 'plus', disabled: writing, title: text.addHint[tab],
+              onClick: function () { openDraft(tab, null) },
+            }, text.add[tab]) : null)),
 
         h('div', { className: 'sw-body' },
           h('nav', { className: 'sw-tabs', role: 'tablist' },
@@ -2013,7 +1680,7 @@ window.__ModuleLoader__.load({
 
           content),
 
-        drawer, sourceDrawer, toolsDrawer,
+        drawer, toolsDrawer,
 
         confirm ? h(Dialog, {
           title: confirm.kind === 'source' ? text.online.removeSourceTitle
