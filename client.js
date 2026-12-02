@@ -1,4 +1,4 @@
-/*! @local/dsh-skills-center 2.2.1 client half: the 技能中心 sidebar entry and the management panel. */
+/*! @local/dsh-skills-center 2.2.2 client half: the 技能中心 sidebar entry and the management panel. */
 window.__ModuleLoader__.load({
   id: '@local/dsh-skills-center',
   factory: (require) => {
@@ -850,7 +850,8 @@ window.__ModuleLoader__.load({
       // CLI-managed skill updates: checked automatically when the Skill tab opens.
       var cliState = React.useState({ checking: false, updates: {}, at: null, error: null })
       var cli = cliState[0], setCli = cliState[1]
-      var addState = React.useState(null)
+      var addSkillState = React.useState(null)
+      var addState = addSkillState[0], setAddState = addSkillState[1]
 
       var lockRef = React.useRef(false)
       var aliveRef = React.useRef(true)
