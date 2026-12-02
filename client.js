@@ -1,4 +1,4 @@
-/*! @local/dsh-skills-center 2.3.0 client half: the 技能中心 sidebar entry and the management panel. */
+/*! @local/dsh-skills-center 2.3.1 client half: the 技能中心 sidebar entry and the management panel. */
 window.__ModuleLoader__.load({
   id: '@local/dsh-skills-center',
   factory: (require) => {
@@ -687,7 +687,8 @@ window.__ModuleLoader__.load({
       return h('section', { className: 'sw-group' },
         h('div', { className: 'sw-group-head' },
           h('h3', { className: 'sw-group-title' }, props.title),
-          h('span', { className: 'sw-group-count' }, String(props.children.length))),
+          h('span', { className: 'sw-group-count' }, String(props.children.length)),
+          props.action ? h('div', { className: 'sw-group-action' }, props.action) : null),
         props.hint ? h('p', { className: 'sw-group-hint' }, props.hint) : null,
         h('ul', { className: 'sw-rows' }, props.children))
     }
@@ -1673,7 +1674,13 @@ window.__ModuleLoader__.load({
           localVisible.length ? h('section', { className: 'sw-skill-section' },
             h('h2', { className: 'sw-skill-section-title' }, text.online.local),
             h('div', { className: 'sw-groups' }, groupsFor('skills', localVisible).map(function (group) {
-              return h(Group, { key: group.id, title: text.groups[group.id], hint: text.groupHint[group.id] },
+              return h(Group, {
+                key: group.id, title: text.groups[group.id], hint: text.groupHint[group.id],
+                action: (group.id === 'skillsMine' || (group.id === 'skillsLinked' && !localVisible.some(function (row) { return row.writable })))
+                  ? h(Button, { className: 'sw-group-action-btn', icon: 'refresh', disabled: cli.checking || writing, title: text.checkCliHint,
+                    onClick: function () { checkCli() } }, cli.checking ? text.cliChecking : text.checkCli)
+                  : null,
+              },
                 group.rows.map(function (row) { return renderRow('skills', row) }))
             }))) : null,
           visibleSources.length ? h('section', { className: 'sw-skill-section' },
@@ -1811,11 +1818,7 @@ window.__ModuleLoader__.load({
                 className: 'sw-tab',
                 onClick: function () { setTab(id); setFilter('all') },
               }, text.tabs[id], badge !== null ? h('span', { className: 'sw-tab-count' }, String(badge)) : null)
-            }),
-            tab === 'skills' ? h(Button, {
-              className: 'sw-tab-action', icon: 'refresh', disabled: cli.checking || writing, title: text.checkCliHint,
-              onClick: function () { checkCli() },
-            }, cli.checking ? text.cliChecking : text.checkCli) : null),
+            })),
 
           !supported[tab] ? h('div', { className: 'sw-banner sw-banner-warn' }, h(Icon, { name: 'warn' }),
             h('span', null, tab === 'components' ? text.components.unsupported : text.unsupported[tab])) : null,
@@ -1894,7 +1897,6 @@ window.__ModuleLoader__.load({
 
       // tabs — mirrors Settings › Plugins
       '.sw-tabs{display:flex;align-items:flex-end;gap:22px;border-bottom:.5px solid var(--dsw-alias-border-l2);}',
-      '.sw-tab-action{margin-left:auto;align-self:center;height:28px;padding:0 10px;font-size:12px;}',
       '.sw-tab{position:relative;display:inline-flex;align-items:center;gap:6px;padding:7px 1px 9px;border:0;background:none;font:inherit;font-size:13px;line-height:20px;color:var(--dsw-alias-label-tertiary);cursor:pointer;}',
       '.sw-tab:hover,.sw-tab[data-active=true]{color:var(--dsw-alias-label-primary);}',
       '.sw-tab[data-active=true]:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;border-radius:2px 2px 0 0;background:var(--dsw-alias-label-primary);}',
@@ -1964,6 +1966,8 @@ window.__ModuleLoader__.load({
       '.sw-group-head{display:flex;align-items:center;gap:8px;}',
       '.sw-group-title{margin:0;font-size:14px;font-weight:500;line-height:22px;}',
       '.sw-group-count{font-size:12px;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums;}',
+      '.sw-group-action{margin-left:auto;display:flex;align-items:center;}',
+      '.sw-group-action-btn{height:26px;padding:0 10px;font-size:12px;}',
       '.sw-group-hint{margin:-4px 0 2px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary);}',
       '.sw-rows{display:flex;flex-direction:column;gap:2px;margin:0 -8px;padding:0;list-style:none;}',
       '.sw-row{position:relative;display:flex;align-items:center;gap:14px;min-width:0;padding:8px;border-radius:var(--dsw-radius-xl,12px);}',
