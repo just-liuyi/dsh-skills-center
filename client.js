@@ -1,4 +1,4 @@
-/*! @local/dsh-skills-center 2.3.1 client half: the 技能中心 sidebar entry and the management panel. */
+/*! @local/dsh-skills-center 2.3.2 client half: the 技能中心 sidebar entry and the management panel. */
 window.__ModuleLoader__.load({
   id: '@local/dsh-skills-center',
   factory: (require) => {
@@ -935,13 +935,12 @@ window.__ModuleLoader__.load({
         }
       }, [])
 
-      // Opening the tab paints the inventory first and looks for updates afterwards.
+      // Opening the tab only reads the installed inventory (no registry traffic).
+      // Checking for newer versions is a manual action from the toolbar.
       React.useEffect(function () {
         if (tab !== 'components') return
         if (comp.phase !== 'idle') return
-        loadComponents({ check: false }).then(function () {
-          if (aliveRef.current) loadComponents({ check: true })
-        })
+        loadComponents({ check: false })
       }, [tab, comp.phase, loadComponents])
 
       var checkCli = React.useCallback(async function () {
