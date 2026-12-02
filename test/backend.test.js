@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { lstat, mkdtemp, mkdir, readFile, readdir, rename as nativeRename, rm, writeFile } from 'node:fs/promises'
+import { lstat, mkdtemp, mkdir, readFile, readdir, rename as nativeRename, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { dispatch } from '../index.js'
@@ -748,4 +748,34 @@ test('a failed source removal restores every quarantined skill and keeps the sou
   const removed = await manager.removeSource({ id: source.id })
   assert.deepEqual([...removed.removed].sort(), ['alpha', 'beta'])
   assert.deepEqual(await readdir(env.root), [])
+})
+
+test('a junctioned bundle is listed as a linked skill: toggle allowed, edit and delete refused', async (t) => {
+  const env = await environment(t)
+  // The real files live outside the scanned root, like an official CLI's managed copy.
+  const managed = join(env.dir, 'managed', 'linked-skill')
+  await mkdir(managed, { recursive: true })
+  await writeFile(join(managed, 'SKILL.md'), markdown('linked-skill'))
+  await mkdir(env.root, { recursive: true })
+  await symlink(managed, join(env.root, 'linked-skill'), 'junction')
+
+  const catalog = await env.rpc('catalog')
+  const row = catalog.skills.rows.find((item) => item.name === 'linked-skill')
+  assert.ok(row, 'a junction must not be skipped by the scan')
+  assert.equal(row.linked, true)
+  assert.equal(row.writable, false, 'a linked bundle is never writable through the panel')
+  assert.match(row.linkTarget, /managed[\\/]linked-skill$/)
+
+  await env.error('skill.save', { name: 'linked-skill', description: 'x', content: 'y' }, /链接/)
+  await env.error('skill.remove', { name: 'linked-skill' }, /链接/)
+
+  // Toggling is allowed: it writes the frontmatter the host already reads.
+  await env.rpc('skill.setInvocation', { name: 'linked-skill', enabled: false })
+  const after = (await env.rpc('catalog')).skills.rows.find((item) => item.name === 'linked-skill')
+  assert.equal(after.modelInvocable, false)
+  assert.equal(after.linked, true)
+
+  // The junction and its target both still exist.
+  assert.ok(await lstat(join(env.root, 'linked-skill')))
+  assert.ok((await lstat(managed)).isDirectory())
 })

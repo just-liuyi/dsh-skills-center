@@ -24,7 +24,7 @@
  * returned, never swallowed, so the panel can show the reason.
  */
 
-import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, readdir, realpath, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { createSourcesManager, serializeSkills, parseSkillMetadata } from './skills-sources.js'
@@ -213,7 +213,25 @@ async function scanRoot(root, source, writable) {
   for (const entry of entries) {
     if (entry.name.startsWith('.')) continue
     let path
-    if (entry.isDirectory()) path = join(root, entry.name, 'SKILL.md')
+    let isDir = entry.isDirectory()
+    // A junction or directory symlink is a directory for our purpose: tools such as the
+    // official CLI keep the real files elsewhere and update them there. `readdir` reports the
+    // link itself (`isSymbolicLink()`), so follow it once to decide whether it holds a bundle.
+    let linked = false
+    let linkTarget = ''
+    if (!isDir && entry.isSymbolicLink()) {
+      const linkPath = join(root, entry.name)
+      try {
+        if ((await stat(linkPath)).isDirectory()) {
+          isDir = true
+          linked = true
+          try { linkTarget = await realpath(linkPath) } catch { /* keep the row, drop the target */ }
+        }
+      } catch {
+        continue // broken link: nothing to show
+      }
+    }
+    if (isDir) path = join(root, entry.name, 'SKILL.md')
     else if (entry.isFile() && entry.name.endsWith('.md')) path = join(root, entry.name)
     else continue
     let text
@@ -223,7 +241,7 @@ async function scanRoot(root, source, writable) {
       continue
     }
     const { data } = parseSkillFile(text)
-    const fallback = entry.isDirectory() ? entry.name : entry.name.slice(0, -3)
+    const fallback = isDir ? entry.name : entry.name.slice(0, -3)
     rows.push({
       name: data.name || fallback,
       description: data.description || '',
@@ -233,7 +251,10 @@ async function scanRoot(root, source, writable) {
       path,
       modelInvocable: !truthy(data['disable-model-invocation']),
       userInvocable: !/^(false|no|off|0)$/i.test(String(data['user-invocable'] ?? '').trim()),
-      writable,
+      // A linked bundle is managed elsewhere: allowed to toggle, but never edited or deleted here.
+      writable: writable && !linked,
+      linked,
+      ...(linkTarget ? { linkTarget } : {}),
       invalid: !data.name || !data.description,
     })
   }
@@ -320,6 +341,8 @@ async function skillDetail(ctx, input) {
       path: row.path,
       writable: row.writable,
       editable: row.editable !== false && row.writable,
+      linked: Boolean(row.linked),
+      linkTarget: row.linkTarget || '',
       origin: row.origin,
       managed: row.managed,
       sourceId: row.sourceId,
@@ -351,6 +374,7 @@ async function saveSkill(ctx, input) {
   const original = String(input.originalName || '').trim()
   await sourcesManager(ctx).assertEditable({ name: skillName, originalName: original })
   const known = await diskSkill(ctx, original || skillName)
+  if (known?.linked) throw new Error('这是链接到外部托管的技能，请在它自己的安装器里修改；面板只负责启停')
   if (known?.managed || known?.editable === false) throw new Error('在线来源技能正文只读，请更新来源或另存为本地技能')
   const targetKnown = original && original !== skillName ? await diskSkill(ctx, skillName) : known
   if (targetKnown?.managed) throw new Error('目标名称属于在线来源技能')
@@ -388,6 +412,7 @@ async function removeSkill(ctx, input) {
   if (!SKILL_NAME.test(skillName)) throw new Error('invalid skill name')
   const row = await diskSkill(ctx, skillName)
   if (!row) throw new Error(`no skill file named ${skillName}`)
+  if (row.linked) throw new Error('这是链接到外部托管的技能，请在其安装器里卸载；面板不会删除链接目标')
   if (!row.writable) throw new Error('this skill is read-only: it lives outside the user skill roots')
   if (await sourcesManager(ctx).remove(input, row)) return { removed: skillName }
   const target = row.path.endsWith('SKILL.md') ? dirname(row.path) : row.path
@@ -402,7 +427,8 @@ async function setSkillInvocation(ctx, input) {
   const skillName = String(input.name || '').trim()
   const row = await diskSkill(ctx, skillName)
   if (!row) throw new Error('this skill has no file to edit')
-  if (!row.writable) throw new Error('this skill is read-only: it lives outside the user skill roots')
+  // A linked bundle may be toggled (it writes the frontmatter the host already reads) but never edited.
+  if (!row.writable && !row.linked) throw new Error('this skill is read-only: it lives outside the user skill roots')
   return sourcesManager(ctx).setInvocation(input, row)
 }
 

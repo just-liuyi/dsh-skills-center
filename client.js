@@ -1,4 +1,4 @@
-/*! @local/dsh-skills-center 1.9.6 client half: the 技能中心 sidebar entry and the management panel. */
+/*! @local/dsh-skills-center 1.9.7 client half: the 技能中心 sidebar entry and the management panel. */
 window.__ModuleLoader__.load({
   id: '@local/dsh-skills-center',
   factory: (require) => {
@@ -29,12 +29,13 @@ window.__ModuleLoader__.load({
         addHint: { skills: '新建 Skill（N）', mcp: '新建 MCP 服务器（N）', prompts: '新建提示词（N）' },
         filter: { all: '全部', on: '已启用', off: '已停用' },
         groups: {
-          skillsMine: '我的 Skill', skillsProject: '当前项目', skillsOther: '内置与插件',
+          skillsMine: '我的 Skill', skillsLinked: '链接的技能', skillsProject: '当前项目', skillsOther: '内置与插件',
           mcpManaged: '由技能中心管理', mcpExternal: '其他插件',
           prompts: '注入段落', tools: '系统工具',
         },
         groupHint: {
           skillsMine: '位于 ~/.dsh/skills 或 ~/.agents/skills，可编辑、启停与删除。',
+          skillsLinked: '通过目录链接（junction/符号链接）指向外部托管的技能：可启停，更新与删除请在它自己的安装器里做。',
           skillsProject: '来自工作区的 .dsh/skills 或 .agents/skills，仅在此展示。',
           skillsOther: '由内置包或其他插件提供，仅在此展示。',
           mcpManaged: '作为独立条目挂载，工具名为 mcp__<服务器名>__<工具名>。',
@@ -98,6 +99,8 @@ window.__ModuleLoader__.load({
           prompts: { create: '新建提示词', edit: '编辑提示词', view: '提示词' },
         },
         readOnlyNote: '此条目来自其他来源，只能在此查看。',
+        linked: '链接',
+        linkedNote: '这是链接到外部托管的技能（例如官方 CLI 的目录）。面板可以启停，但正文与删除请在它自己的安装器里处理，链接目标位于：',
         saveShortcut: 'Ctrl + S 保存',
         confirmTitle: { skills: '删除 Skill', mcp: '删除 MCP 服务器', prompts: '删除提示词' },
         confirmBody: {
@@ -175,12 +178,13 @@ window.__ModuleLoader__.load({
         addHint: { skills: 'New skill (N)', mcp: 'New MCP server (N)', prompts: 'New prompt (N)' },
         filter: { all: 'All', on: 'Enabled', off: 'Disabled' },
         groups: {
-          skillsMine: 'My skills', skillsProject: 'This project', skillsOther: 'Bundled and plugins',
+          skillsMine: 'My skills', skillsLinked: 'Linked skills', skillsProject: 'This project', skillsOther: 'Bundled and plugins',
           mcpManaged: 'Managed by Skills Center', mcpExternal: 'Other plugins',
           prompts: 'Injected sections', tools: 'System tools',
         },
         groupHint: {
           skillsMine: 'Under ~/.dsh/skills or ~/.agents/skills: editable, switchable and deletable.',
+          skillsLinked: 'Skills that link (junction/symlink) to an externally managed directory: switchable here; update and remove them with their own installer.',
           skillsProject: 'From the workspace .dsh/skills or .agents/skills; shown here only.',
           skillsOther: 'Provided by bundled packages or other plugins; shown here only.',
           mcpManaged: 'Mounted as their own entries; tools appear as mcp__<server>__<tool>.',
@@ -244,6 +248,8 @@ window.__ModuleLoader__.load({
           prompts: { create: 'New prompt', edit: 'Edit prompt', view: 'Prompt' },
         },
         readOnlyNote: 'This entry comes from another source and can only be viewed here.',
+        linked: 'Linked',
+        linkedNote: 'This skill links to an externally managed directory (for example the official CLI). The panel can toggle it, but edit and delete belong to its own installer. Link target:',
         saveShortcut: 'Ctrl + S to save',
         confirmTitle: { skills: 'Delete skill', mcp: 'Delete MCP server', prompts: 'Delete prompt' },
         confirmBody: {
@@ -1255,7 +1261,8 @@ window.__ModuleLoader__.load({
           var readOnly = Boolean(row) && (!row.writable || row.editable === false)
           setDraft({
             kind: kind, mode: row ? (readOnly ? 'view' : 'edit') : 'create', readOnly: readOnly, touched: false,
-            originalName: row ? row.name : null, path: row ? row.path : '', loading: Boolean(row), managed: Boolean(row && row.managed),
+            originalName: row ? row.name : null, path: row ? row.path : '', loading: Boolean(row),
+            managed: Boolean(row && row.managed), linked: Boolean(row && row.linked), linkTarget: (row && row.linkTarget) || '',
             fields: {
               name: row ? row.name : '', description: row ? row.description : '', whenToUse: row ? row.whenToUse || '' : '',
               modelInvocable: row ? row.modelInvocable : true, userInvocable: row ? row.userInvocable : true, content: '',
@@ -1441,10 +1448,11 @@ window.__ModuleLoader__.load({
         var busy = Boolean(pending[key])
         var tags = []
         var actions = []
-        var editable = kind === 'skills' ? row.writable && row.editable !== false : kind !== 'tools' && !(kind === 'mcp' && row.external)
+        var editable = kind === 'skills' ? row.writable && !row.linked && row.editable !== false : kind !== 'tools' && !(kind === 'mcp' && row.external)
 
         if (kind === 'skills') {
-          if (!row.writable) tags.push(h(Tag, { key: 'ro' }, h(Icon, { name: 'lock', size: 11 }), text.readOnly))
+          if (row.linked) tags.push(h(Tag, { key: 'link', tone: 'quiet' }, h(Icon, { name: 'plug', size: 11 }), text.linked))
+          else if (!row.writable) tags.push(h(Tag, { key: 'ro' }, h(Icon, { name: 'lock', size: 11 }), text.readOnly))
           if (row.invalid) tags.push(h(Tag, { key: 'inv', tone: 'warn' }, text.invalid))
           if (!row.userInvocable) tags.push(h(Tag, { key: 'uo' }, text.userOff))
           tags.push(h(Tag, { key: 'src', tone: 'quiet' }, row.source || row.provider))
@@ -1491,7 +1499,7 @@ window.__ModuleLoader__.load({
             checked: on,
             pending: busy,
             label: kind === 'skills' ? text.fields.modelInvocable : on ? text.on : text.off,
-            disabled: writing || kind === 'tools' || (kind === 'skills' && !row.writable) || (kind === 'mcp' && row.external && !row.toggleable),
+            disabled: writing || kind === 'tools' || (kind === 'skills' && !row.writable && !row.linked) || (kind === 'mcp' && row.external && !row.toggleable),
             onChange: function (next) { toggle(kind, row, next) },
           }),
         })
@@ -1660,8 +1668,9 @@ window.__ModuleLoader__.load({
         if (kind === 'skills') {
           return [
             { id: 'skillsMine', rows: rows.filter(function (r) { return r.writable }) },
-            { id: 'skillsProject', rows: rows.filter(function (r) { return !r.writable && /^project/.test(r.source || '') }) },
-            { id: 'skillsOther', rows: rows.filter(function (r) { return !r.writable && !/^project/.test(r.source || '') }) },
+            { id: 'skillsLinked', rows: rows.filter(function (r) { return r.linked }) },
+            { id: 'skillsProject', rows: rows.filter(function (r) { return !r.writable && !r.linked && /^project/.test(r.source || '') }) },
+            { id: 'skillsOther', rows: rows.filter(function (r) { return !r.writable && !r.linked && !/^project/.test(r.source || '') }) },
           ]
         }
         if (kind === 'mcp') {
@@ -1749,7 +1758,10 @@ window.__ModuleLoader__.load({
           onSave: saveDraft,
           saveDisabled: draft.readOnly || saving,
           banner: draft.readOnly
-            ? h('div', { className: 'sw-banner' }, h(Icon, { name: 'lock' }), h('span', null, draft.managed ? text.online.managedNote : text.readOnlyNote))
+            ? h('div', { className: 'sw-banner' }, h(Icon, { name: 'lock' }), h('span', null,
+              draft.linked
+                ? text.linkedNote + (draft.linkTarget ? ' ' + draft.linkTarget : '')
+                : draft.managed ? text.online.managedNote : text.readOnlyNote))
             : draft.kind === 'mcp' && draft.mode !== 'create'
               ? h('div', { className: 'sw-banner' }, h(Icon, { name: 'refresh' }), h('span', null, text.reloadHint))
               : null,
