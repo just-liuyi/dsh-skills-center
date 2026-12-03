@@ -1,4 +1,4 @@
-/*! @local/dsh-skills-center 2.5.9 client half: the 技能中心 sidebar entry and the management panel. */
+/*! @local/dsh-skills-center 2.5.10 client half: the 技能中心 sidebar entry and the management panel. */
 window.__ModuleLoader__.load({
   id: '@local/dsh-skills-center',
   factory: (require) => {
@@ -1536,10 +1536,14 @@ window.__ModuleLoader__.load({
         if (!comp.supported) return h(EmptyState, { icon: 'warn', title: c.skippedTitle, text: c.unsupported })
         var checked = comp.checked !== false
         var skippedVisible = comp.skipped.filter(function (row) {
-          if (filter === 'on') return row.enabled !== false
-          if (filter === 'off') return row.enabled === false
+          if (filter === 'on' && row.enabled === false) return false
+          if (filter === 'off' && row.enabled !== false) return false
+          if (needle && [row.name, row.source, row.reason].join(' ').toLowerCase().indexOf(needle) === -1) return false
           return true
         })
+        // The rows must come from the same filtered set the tabs count, otherwise
+        // switching to 已启用/已停用 would leave the list unchanged.
+        var packagesVisible = visible
         var pending = comp.packages.filter(function (row) { return row.updateAvailable }).length
         var meta = comp.checking || comp.loading ? c.checking : checked ? c.lastChecked + ' · ' + componentClock(comp.at) : c.notChecked
         return h('div', { className: 'sw-components' },
@@ -1550,8 +1554,14 @@ window.__ModuleLoader__.load({
           !comp.loading && comp.phase === 'ready' && !comp.packages.length
             ? h(EmptyState, { icon: 'plug', title: c.empty, text: c.footer })
             : null,
-          comp.packages.length
-            ? h('ul', { className: 'sw-rows' }, comp.packages.map(renderComponentRow))
+          comp.packages.length && !packagesVisible.length
+            ? h(EmptyState, {
+              icon: 'search', title: text.emptySearch, text: text.emptySearchText,
+              action: h(Button, { onClick: function () { setQuery(''); setFilter('all') } }, text.clearFilters),
+            })
+            : null,
+          packagesVisible.length
+            ? h('ul', { className: 'sw-rows' }, packagesVisible.map(renderComponentRow))
             : null,
           checked && comp.phase === 'ready' && comp.packages.length && !pending
             ? h('p', { className: 'sw-comp-note sw-comp-note-ok' }, c.allCurrent)
