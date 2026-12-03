@@ -1,4 +1,4 @@
-/*! @local/dsh-skills-center 2.5.8 client half: the 技能中心 sidebar entry and the management panel. */
+/*! @local/dsh-skills-center 2.5.9 client half: the 技能中心 sidebar entry and the management panel. */
 window.__ModuleLoader__.load({
   id: '@local/dsh-skills-center',
   factory: (require) => {
@@ -1035,8 +1035,10 @@ window.__ModuleLoader__.load({
         })
         return Object.assign({}, source, { skills: entries, availableSkills: source.skills || [] })
       }).filter(function (source) { return source.skills.length > 0 })
-      var installedRows = all.filter(function (row) { return row.installed !== false })
-      var activeCount = installedRows.filter(function (row) { return isOn(tab, row) }).length
+      var compTotal = tab === 'components' ? comp.packages.length + comp.skipped.length : 0
+      var compOn = tab === 'components' ? comp.packages.concat(comp.skipped).filter(function (row) { return row.enabled !== false }).length : 0
+      var installedRows = tab === 'components' ? { length: compTotal } : all.filter(function (row) { return row.installed !== false })
+      var activeCount = tab === 'components' ? compOn : installedRows.filter(function (row) { return isOn(tab, row) }).length
       var needle = query.trim().toLowerCase()
       function matches(row, source) {
         if (filter === 'on' && !isOn(tab, row)) return false
@@ -1533,6 +1535,11 @@ window.__ModuleLoader__.load({
         var c = text.components
         if (!comp.supported) return h(EmptyState, { icon: 'warn', title: c.skippedTitle, text: c.unsupported })
         var checked = comp.checked !== false
+        var skippedVisible = comp.skipped.filter(function (row) {
+          if (filter === 'on') return row.enabled !== false
+          if (filter === 'off') return row.enabled === false
+          return true
+        })
         var pending = comp.packages.filter(function (row) { return row.updateAvailable }).length
         var meta = comp.checking || comp.loading ? c.checking : checked ? c.lastChecked + ' · ' + componentClock(comp.at) : c.notChecked
         return h('div', { className: 'sw-components' },
@@ -1549,11 +1556,11 @@ window.__ModuleLoader__.load({
           checked && comp.phase === 'ready' && comp.packages.length && !pending
             ? h('p', { className: 'sw-comp-note sw-comp-note-ok' }, c.allCurrent)
             : null,
-          comp.skipped.length
+          skippedVisible.length
             ? h('details', { className: 'sw-comp-skipped' },
-              h('summary', null, c.skippedTitle + ' (' + comp.skipped.length + ')'),
+              h('summary', null, c.skippedTitle + ' (' + skippedVisible.length + ')'),
               h('p', { className: 'sw-group-hint' }, c.skippedHint),
-              h('ul', { className: 'sw-rows' }, comp.skipped.map(function (item) {
+              h('ul', { className: 'sw-rows' }, skippedVisible.map(function (item) {
                 return h('li', { key: item.name, className: 'sw-comp-skipped-row' },
                   h('span', { className: 'sw-mono' }, item.name + (item.version ? ' ' + item.version : '')),
                   h('span', { className: 'sw-comp-note' }, ' · ' + componentReason(item.reason)),
@@ -1760,7 +1767,7 @@ window.__ModuleLoader__.load({
               var total = lists[id].filter(function (row) { return id !== 'skills' || row.installed !== false }).length
               // The component tab advertises pending updates instead of its row count.
               var badge = id === 'components'
-                ? (comp.phase === 'idle' ? null : comp.packages.length)
+                ? (comp.phase === 'idle' ? null : comp.packages.length + comp.skipped.length)
                 : (data ? total : null)
               return h('button', {
                 key: id, type: 'button', role: 'tab', id: 'sw-tab-' + id, 'aria-controls': 'sw-panel-' + id, tabIndex: tab === id ? 0 : -1,
@@ -1820,7 +1827,7 @@ window.__ModuleLoader__.load({
               tab !== 'components' && tab === 'skills' ? h(Button, { icon: 'refresh', disabled: cli.checking || writing, title: text.checkCliHint,
                 onClick: function () { checkCli() } }, cli.checking ? text.cliChecking : text.checkCli) : null,
               h('span', { className: 'sw-stats' }, tab === 'components'
-                ? text.components.count(comp.packages.length) + (comp.checked ? ' · ' + text.components.lastChecked + ' ' + componentClock(comp.at) : '')
+                ? text.components.count(compTotal) + (comp.checked ? ' · ' + text.components.lastChecked + ' ' + componentClock(comp.at) : '')
                 : text.stats(installedRows.length, activeCount)))),
 
           h('div', { id: 'sw-panel-' + tab, role: 'tabpanel', 'aria-labelledby': 'sw-tab-' + tab, tabIndex: 0 }, content)),

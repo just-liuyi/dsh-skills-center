@@ -63,6 +63,7 @@ test('bundle inventory splits registry candidates from skipped sources', () => {
   ])
   assert.deepEqual(packages.map((item) => item.name), ['alpha', '@scope/beta'])
   assert.deepEqual(skipped.map((item) => [item.name, item.reason]), [['gamma', 'link'], ['delta', 'git']])
+  assert.equal(skipped[0].enabled, true, 'skipped entries carry their enabled state for counting')
 })
 
 test('a registry read reports the newest answer and never throws', async () => {

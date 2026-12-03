@@ -92,7 +92,7 @@ export function candidatesOf(bundles) {
         rows: Array.isArray(bundle.rows) ? bundle.rows.map((row) => row && row.moduleName).filter(Boolean) : [],
       })
     } else {
-      skipped.push({ name: bundle.name, source: bundle.source ?? null, version: bundle.version ?? null, reason: kind.reason })
+      skipped.push({ name: bundle.name, source: bundle.source ?? null, version: bundle.version ?? null, reason: kind.reason, enabled: bundle.enabled !== false })
     }
   }
   return { packages, skipped }
