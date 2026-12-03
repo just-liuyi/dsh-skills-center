@@ -1,4 +1,4 @@
-/*! @local/dsh-skills-center 2.4.1 client half: the 技能中心 sidebar entry and the management panel. */
+/*! @local/dsh-skills-center 2.5.0 client half: the 技能中心 sidebar entry and the management panel. */
 window.__ModuleLoader__.load({
   id: '@local/dsh-skills-center',
   factory: (require) => {
@@ -112,6 +112,9 @@ window.__ModuleLoader__.load({
         cliChecking: '检测中…',
         cliFound: '发现 {n} 个可更新',
         cliAllCurrent: '全部已是最新',
+        skillsReadOnly: '只读技能',
+        skillsReadOnlyHint: '由当前项目、内置包或其他插件提供，只能查看；如需改动请在对应位置处理。',
+        sourcesTitle: '来源管理',
         addSkill: '添加技能',
         addSkillHint: '粘贴 npx skills add 命令安装',
         addSkillNote: '这里只走 npx（skills CLI）安装到 ~/.agents/skills，装好后自动出现在列表并默认启用。',
@@ -282,6 +285,9 @@ window.__ModuleLoader__.load({
         cliChecking: 'Checking…',
         cliFound: '{n} update(s) found',
         cliAllCurrent: 'All up to date',
+        skillsReadOnly: 'Read-only skills',
+        skillsReadOnlyHint: 'Provided by the workspace, bundled packages or other plugins. They are view-only here.',
+        sourcesTitle: 'Sources',
         cliUpToDate: 'Up to date',
         cliUpdatingShort: 'Updating…',
         addSkill: 'Add skill',
@@ -853,8 +859,6 @@ window.__ModuleLoader__.load({
       var operation = operationState[0], setOperation = operationState[1]
       var sourceStatusState = React.useState({})
       var sourceStatus = sourceStatusState[0], setSourceStatus = sourceStatusState[1]
-      var collapsedState = React.useState({})
-      var collapsed = collapsedState[0], setCollapsed = collapsedState[1]
       var toolState = React.useState(null)
       var toolDetail = toolState[0], setToolDetail = toolState[1]
       // npm components: loaded lazily when the tab is opened, because the check reaches the registry.
@@ -1044,9 +1048,6 @@ window.__ModuleLoader__.load({
         return hay.join(' ').toLowerCase().indexOf(needle) !== -1
       }
       var visible = all.filter(function (row) { return matches(row) })
-      var visibleSources = onlineGroups.map(function (source) {
-        return Object.assign({}, source, { visible: source.skills.filter(function (row) { return matches(row, source) }) })
-      }).filter(function (source) { return source.visible.length > 0 })
 
       /** One action per source: refreshing re-reads upstream and updates the source record. */
       async function sourceAction(source) {
@@ -1485,48 +1486,6 @@ window.__ModuleLoader__.load({
             disabled: writing || !row.writable, onChange: function (next) { toggle('skills', row, next) } }),
         })
       }
-      function setAllSourcesCollapsed(next) {
-        setCollapsed(function (prev) {
-          var state = Object.assign({}, prev)
-          onlineGroups.forEach(function (source) { state[source.id] = next })
-          return state
-        })
-      }
-
-      /** Online sources start collapsed: an unknown id means closed until the user expands it. */
-      function sourceClosed(source) {
-        return collapsed[source.id] !== false
-      }
-
-      function renderSource(source) {
-        var installed = source.skills.filter(function (row) { return row.installed !== false })
-        var on = installed.filter(function (row) { return isOn('skills', row) }).length
-        var status = sourceStatus[source.id]
-        var closed = sourceClosed(source)
-        var contentId = 'sw-source-content-' + source.id
-        return h('section', { key: source.id, className: 'sw-source' },
-          h('div', { className: 'sw-source-head' },
-            h('button', { type: 'button', className: 'sw-source-toggle', 'aria-expanded': !closed, 'aria-controls': contentId,
-              title: (closed ? text.online.expandSource : text.online.collapseSource) + ': ' + (source.label || source.id),
-              onClick: function () { setCollapsed(function (prev) { return Object.assign({}, prev, { [source.id]: !closed }) }) } },
-              h(Icon, { name: closed ? 'right' : 'down' }),
-              h('span', { className: 'sw-source-title' }, source.label || source.id),
-              h('span', { className: 'sw-source-summary' }, text.online.summary(installed.length, source.skills.length, on))),
-            h('div', { className: 'sw-source-actions' },
-              h(Button, { className: 'sw-source-action', disabled: writing, onClick: function () { sourceAction(source) } }, text.online.refresh),
-              h(Button, { className: 'sw-source-action is-danger', disabled: writing,
-                onClick: function () { askRemoveSource(source) } }, text.online.removeSource))),
-          h('div', { className: 'sw-source-meta' },
-            h('a', { href: source.url, target: '_blank', rel: 'noopener noreferrer', title: text.online.openSource }, source.url),
-            source.ref ? h(Tag, { tone: 'quiet' }, source.ref) : null,
-            source.commit ? h('code', { title: source.commit }, source.commit.slice(0, 8)) : null),
-          source.partial ? h('p', { className: 'sw-field-hint' }, text.online.partialHint) : null,
-          status ? h('p', { className: 'sw-source-status' + (status.error ? ' is-error' : ''), role: status.error ? 'alert' : 'status' }, status.text) : null,
-          h('div', { id: contentId, hidden: closed }, source.visible.length
-            ? h('ul', { className: 'sw-rows sw-online-rows' }, source.visible.map(function (row) { return renderOnlineRow(source, row) }))
-            : h('p', { className: 'sw-group-hint' }, text.online.noSkills)))
-      }
-
       /* npm components: one row per updatable bundle, plus the sources that cannot be compared */
 
       function componentClock(iso) {
@@ -1668,29 +1627,57 @@ window.__ModuleLoader__.load({
             text: tab === 'skills' ? text.online.localEmpty : text.empty[tab],
           })
       } else if (tab === 'skills') {
-        var localVisible = visible.filter(function (row) { return row.origin !== 'online' })
-        content = h('div', { className: 'sw-groups' },
-          localVisible.length ? h('section', { className: 'sw-skill-section' },
-            h('h2', { className: 'sw-skill-section-title' }, text.online.local),
-            h('div', { className: 'sw-groups' }, groupsFor('skills', localVisible).map(function (group) {
-              return h(Group, {
-                key: group.id, title: text.groups[group.id], hint: text.groupHint[group.id],
-                action: (group.id === 'skillsMine' || (group.id === 'skillsLinked' && !localVisible.some(function (row) { return row.writable })))
-                  ? h(Button, { className: 'sw-group-action-btn', icon: 'refresh', disabled: cli.checking || writing, title: text.checkCliHint,
-                    onClick: function () { checkCli() } }, cli.checking ? text.cliChecking : text.checkCli)
-                  : null,
-              },
-                group.rows.map(function (row) { return renderRow('skills', row) }))
-            }))) : null,
-          visibleSources.length ? h('section', { className: 'sw-skill-section' },
-            h('div', { className: 'sw-skill-section-head' },
-              h('h2', { className: 'sw-skill-section-title' }, text.online.remote),
-              h('div', { className: 'sw-skill-section-actions', role: 'group', 'aria-label': text.online.remote },
-                h(Button, { disabled: !onlineGroups.some(sourceClosed),
-                  onClick: function () { setAllSourcesCollapsed(false) } }, text.online.expandAll),
-                h(Button, { disabled: !onlineGroups.some(function (source) { return !sourceClosed(source) }),
-                  onClick: function () { setAllSourcesCollapsed(true) } }, text.online.collapseAll))),
-            h('div', { className: 'sw-groups' }, visibleSources.map(renderSource))) : null)
+        // Same shape as the Components tab: one toolbar, one flat list, details for the rest.
+        var isManagedSkill = function (row) { return row.origin === 'online' || row.writable || row.cli || row.linked }
+        var managedVisible = visible.filter(isManagedSkill)
+        var readOnlyVisible = visible.filter(function (row) { return !isManagedSkill(row) })
+        var sourceOfRow = function (row) {
+          return onlineGroups.find(function (source) { return source.id === row.sourceId })
+        }
+        content = h('div', { className: 'sw-components' },
+          h('div', { className: 'sw-comp-head' },
+            h('div', { className: 'sw-comp-toolbar' },
+              h(Button, { icon: 'refresh', disabled: cli.checking || writing, title: text.checkCliHint,
+                onClick: function () { checkCli() } }, cli.checking ? text.cliChecking : text.checkCli),
+              h(Button, { variant: 'primary', icon: 'plus', disabled: writing, title: text.addSkillHint,
+                onClick: openAddSkill }, text.addSkill)),
+            h('span', { className: 'sw-comp-meta', role: 'status', 'aria-live': 'polite' },
+              text.stats(installedRows.length, activeCount))),
+          h('p', { className: 'sw-group-hint' }, text.online.localEmpty),
+          managedVisible.length
+            ? h('ul', { className: 'sw-rows' }, managedVisible.map(function (row) {
+              if (row.origin === 'online') {
+                var source = sourceOfRow(row)
+                if (source) return renderOnlineRow(source, row)
+              }
+              return renderRow('skills', row)
+            }))
+            : h('p', { className: 'sw-comp-note' }, text.emptyTitle.skills),
+          readOnlyVisible.length
+            ? h('details', { className: 'sw-comp-skipped' },
+              h('summary', null, text.skillsReadOnly + ' (' + readOnlyVisible.length + ')'),
+              h('p', { className: 'sw-group-hint' }, text.skillsReadOnlyHint),
+              h('ul', { className: 'sw-rows' }, readOnlyVisible.map(function (row) { return renderRow('skills', row) })))
+            : null,
+          onlineGroups.length
+            ? h('details', { className: 'sw-comp-skipped' },
+              h('summary', null, text.sourcesTitle + ' (' + onlineGroups.length + ')'),
+              h('ul', { className: 'sw-source-manage' }, onlineGroups.map(function (source) {
+                var installedCount = source.skills.filter(function (row) { return row.installed !== false }).length
+                var onCount = source.skills.filter(function (row) { return row.installed !== false && isOn('skills', row) }).length
+                return h('li', { key: source.id, className: 'sw-source-manage-row' },
+                  h('div', { className: 'sw-source-manage-main' },
+                    h('span', { className: 'sw-mono sw-source-manage-name' }, source.label || source.id),
+                    h('span', { className: 'sw-comp-note' }, text.online.summary(installedCount, source.skills.length, onCount)),
+                    sourceStatus[source.id]
+                      ? h('span', { className: 'sw-comp-note' + (sourceStatus[source.id].error ? ' sw-comp-note-error' : ''), role: sourceStatus[source.id].error ? 'alert' : 'status' }, sourceStatus[source.id].text)
+                      : null),
+                  h('div', { className: 'sw-source-actions' },
+                    h(Button, { className: 'sw-source-action', disabled: writing, onClick: function () { sourceAction(source) } }, text.online.refresh),
+                    h(Button, { className: 'sw-source-action is-danger', disabled: writing, onClick: function () { askRemoveSource(source) } }, text.online.removeSource)))
+              })))
+            : null)
+
       } else {
         content = h('div', { className: 'sw-groups' },
           groupsFor(tab, visible).map(function (group) {
@@ -2105,6 +2092,12 @@ window.__ModuleLoader__.load({
       '.sw-comp-skipped .sw-rows{margin-top:6px;}',
       '.sw-comp-skipped-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12px;line-height:18px;padding:4px 0;}',
       '.sw-comp-source{overflow-wrap:anywhere;color:var(--dsw-alias-label-tertiary);}',
+      '.sw-source-manage{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;}',
+      '.sw-source-manage-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 0;border-top:.5px solid var(--dsw-alias-border-l2);}',
+      '.sw-source-manage-row:first-child{border-top:0;}',
+      '.sw-source-manage-main{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;flex:1;min-width:0;}',
+      '.sw-source-manage-name{font-size:13px;overflow-wrap:anywhere;}',
+      '.sw-source-manage .sw-source-actions{margin-left:auto;}',
       '@media(max-width:520px){.sw-comp-meta{margin-left:0;}}',
       '.sw-online-rows .sw-row-actions{opacity:1;gap:4px;}',
       '.sw-online-rows .sw-row-end{gap:8px;}',
