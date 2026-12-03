@@ -1,4 +1,4 @@
-/*! @local/dsh-skills-center 2.5.6 client half: the 技能中心 sidebar entry and the management panel. */
+/*! @local/dsh-skills-center 2.5.7 client half: the 技能中心 sidebar entry and the management panel. */
 window.__ModuleLoader__.load({
   id: '@local/dsh-skills-center',
   factory: (require) => {
@@ -941,13 +941,13 @@ window.__ModuleLoader__.load({
         }
       }, [])
 
-      // Opening the tab only reads the installed inventory (no registry traffic).
-      // Checking for newer versions is a manual action from the toolbar.
+      // Read the installed inventory once (no registry traffic) so the tab can show its
+      // count immediately; checking for newer versions stays a manual action.
       React.useEffect(function () {
-        if (tab !== 'components') return
+        if (state.phase !== 'ready') return
         if (comp.phase !== 'idle') return
         loadComponents({ check: false })
-      }, [tab, comp.phase, loadComponents])
+      }, [state.phase, comp.phase, loadComponents])
 
       var checkCli = React.useCallback(async function () {
         var request = ++cliRequestRef.current
@@ -1760,7 +1760,7 @@ window.__ModuleLoader__.load({
               var total = lists[id].filter(function (row) { return id !== 'skills' || row.installed !== false }).length
               // The component tab advertises pending updates instead of its row count.
               var badge = id === 'components'
-                ? (comp.packages.filter(function (row) { return row.updateAvailable }).length || null)
+                ? (comp.phase === 'idle' ? null : comp.packages.length)
                 : (data ? total : null)
               return h('button', {
                 key: id, type: 'button', role: 'tab', id: 'sw-tab-' + id, 'aria-controls': 'sw-panel-' + id, tabIndex: tab === id ? 0 : -1,
