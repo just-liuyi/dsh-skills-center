@@ -125,27 +125,40 @@ test('adding a skill runs the CLI with the universal target', async (t) => {
   await assert.rejects(addCliSkill({ repo: 'bad', skill: 'x', home, spawn: fakeSpawn([]) }), /owner\/repo/)
 })
 
-test('update check compares the lock commit with the newest upstream commit', async () => {
+test('update check compares the skill folder tree at HEAD with the installed commit', async () => {
   const home = await mkdtemp(join(tmpdir(), 'dsh-cli-skill-test-'))
   try {
     await mkdir(join(home, '.agents'), { recursive: true })
     await writeFile(join(home, '.agents', '.skill-lock.json'), lock({
-      'cf-cli': { source: 'cloudflare/skills', skillPath: 'skills/cf-cli/SKILL.md', commit: 'old' },
-      'find-skills': { source: 'vercel-labs/skills', skillPath: 'skills/find-skills/SKILL.md', commit: 'same' },
+      'cf-cli': { source: 'acme/skills', skillPath: 'skills/cf-cli/SKILL.md', commit: 'OLD' },
+      'find-skills': { source: 'acme/skills', skillPath: 'skills/find-skills/SKILL.md', commit: 'OLD' },
       broken: { source: 'not-a-repo', skillPath: '', commit: 'x' },
     }))
     const calls = []
     const doFetch = async (url) => {
       calls.push(String(url))
-      const isCf = String(url).includes('cloudflare')
-      return { ok: true, async json() { return [{ sha: isCf ? 'new' : 'same' }] } }
+      if (String(url).endsWith('/commits/HEAD')) return { ok: true, async json() { return { sha: 'HEAD1' } } }
+      if (String(url).includes('/git/trees/HEAD1')) {
+        return { ok: true, async json() { return { tree: [
+          { path: 'skills/cf-cli', type: 'tree', sha: 'NEWTREE' },
+          { path: 'skills/find-skills', type: 'tree', sha: 'SAMETREE' },
+        ] } } }
+      }
+      if (String(url).includes('/git/trees/OLD')) {
+        return { ok: true, async json() { return { tree: [
+          { path: 'skills/cf-cli', type: 'tree', sha: 'OLDTREE' },
+          { path: 'skills/find-skills', type: 'tree', sha: 'SAMETREE' },
+        ] } } }
+      }
+      return { ok: false, status: 404 }
     }
     const result = await checkCliUpdates(home, { doFetch })
-    assert.equal(result['cf-cli'].updateAvailable, true)
-    assert.equal(result['find-skills'].updateAvailable, false)
+    assert.equal(result['cf-cli'].updateAvailable, true, 'folder content changed')
+    assert.equal(result['cf-cli'].currentTree, 'NEWTREE')
+    assert.equal(result['find-skills'].updateAvailable, false, 'identical folder tree means no update')
     assert.equal(result.broken.updateAvailable, false)
     assert.match(result.broken.reason, /unknown source/)
-    assert(calls.some((url) => url.includes('/repos/cloudflare/skills/commits?path=skills%2Fcf-cli')))
+    assert.equal(calls.filter((url) => url.includes('/git/trees/OLD')).length, 1, 'the installed tree is fetched once per repo+commit')
   } finally { await rm(home, { recursive: true, force: true }) }
 })
 
@@ -153,7 +166,7 @@ test('a rate-limited update check reports the reason without claiming an update'
   const home = await mkdtemp(join(tmpdir(), 'dsh-cli-skill-test-'))
   try {
     await mkdir(join(home, '.agents'), { recursive: true })
-    await writeFile(join(home, '.agents', '.skill-lock.json'), lock({ 'cf-cli': { source: 'a/b', commit: 'x' } }))
+    await writeFile(join(home, '.agents', '.skill-lock.json'), lock({ 'cf-cli': { source: 'a/b', skillPath: 'skills/cf-cli/SKILL.md', commit: 'x' } }))
     const result = await checkCliUpdates(home, { doFetch: async () => ({ ok: false, status: 403 }) })
     assert.equal(result['cf-cli'].updateAvailable, false)
     assert.match(result['cf-cli'].reason, /rate limited/)

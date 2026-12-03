@@ -189,33 +189,79 @@ function repoParts(source) {
 }
 
 /**
- * Ask GitHub for the newest commit touching each skill's folder and compare it with the
- * commit recorded in the lock. Only a difference means "update available".
+ * Compare each skill's folder CONTENTS, not commit ids.
+ *
+ * Skills rarely carry a version, and a repo commit can move without touching the skill
+ * folder. Git's tree object id for that folder is a content hash: identical files mean an
+ * identical tree. So "update available" means the folder's tree id at HEAD differs from the
+ * tree id at the commit recorded in the lock.
  */
+async function githubJson(url, { doFetch, token }) {
+  const headers = { accept: 'application/vnd.github+json', 'user-agent': 'dsh-skills-center' }
+  if (token) headers.authorization = `Bearer ${token}`
+  const response = await doFetch(url, { headers, signal: AbortSignal.timeout(15000), redirect: 'error' })
+  if (!response.ok) throw new Error(response.status === 403 || response.status === 429 ? 'rate limited' : `HTTP ${response.status}`)
+  return response.json()
+}
+
+async function folderTrees(repo, ref, { doFetch, token, cache }) {
+  const key = `${repo}@${ref}`
+  if (cache.has(key)) return cache.get(key)
+  const promise = (async () => {
+    const url = `https://api.github.com/repos/${repo}/git/trees/${encodeURIComponent(ref)}?recursive=1`
+    const body = await githubJson(url, { doFetch, token })
+    const map = new Map()
+    for (const entry of Array.isArray(body && body.tree) ? body.tree : []) {
+      if (entry && entry.type === 'tree' && typeof entry.path === 'string') map.set(entry.path, entry.sha)
+    }
+    return { map, truncated: Boolean(body && body.truncated) }
+  })()
+  cache.set(key, promise)
+  return promise
+}
+
+async function headRef(repo, { doFetch, token, cache }) {
+  if (cache.has('head:' + repo)) return cache.get('head:' + repo)
+  const promise = (async () => {
+    const body = await githubJson(`https://api.github.com/repos/${repo}/commits/HEAD`, { doFetch, token })
+    const sha = body && typeof body.sha === 'string' ? body.sha : ''
+    if (!sha) throw new Error('no head commit')
+    return sha
+  })()
+  cache.set('head:' + repo, promise)
+  return promise
+}
+
 export async function checkCliUpdates(home = homedir(), { doFetch = (...args) => globalThis.fetch(...args), token = process.env.GITHUB_TOKEN, names } = {}) {
   const lock = await readCliSkills(home)
   const only = Array.isArray(names) ? new Set(names.filter((name) => lock[name])) : null
   const targets = Object.keys(lock).filter((name) => !only || only.has(name))
   const out = {}
   if (!targets.length) return out
+  const cache = new Map()
   await Promise.all(targets.map(async (name) => {
     const entry = lock[name]
     const parts = repoParts(entry.source)
     if (!parts) { out[name] = { updateAvailable: false, reason: 'unknown source' }; return }
     const folder = entry.skillPath ? entry.skillPath.replace(/\/SKILL\.md$/, '') : ''
-    const url = `https://api.github.com/repos/${parts.owner}/${parts.repo}/commits?${new URLSearchParams({ path: folder, per_page: '1' })}`
-    const headers = { accept: 'application/vnd.github+json', 'user-agent': 'dsh-skills-center' }
-    if (token) headers.authorization = `Bearer ${token}`
+    if (!folder) { out[name] = { updateAvailable: false, reason: 'no skill folder' }; return }
+    if (!entry.commit) { out[name] = { updateAvailable: false, reason: 'no installed commit' }; return }
+    const repo = `${parts.owner}/${parts.repo}`
     try {
-      const response = await doFetch(url, { headers, signal: AbortSignal.timeout(8000), redirect: 'error' })
-      if (!response.ok) { out[name] = { updateAvailable: false, reason: response.status === 403 || response.status === 429 ? 'rate limited' : `HTTP ${response.status}` }; return }
-      const body = await response.json()
-      const latest = Array.isArray(body) && body[0] && typeof body[0].sha === 'string' ? body[0].sha : ''
-      if (!latest) { out[name] = { updateAvailable: false, reason: 'no commits' }; return }
-      const known = String(entry.commit || '')
-      out[name] = { updateAvailable: Boolean(known && latest !== known), latest, installed: known }
+      const head = await headRef(repo, { doFetch, token, cache })
+      const [latest, installed] = await Promise.all([
+        folderTrees(repo, head, { doFetch, token, cache }),
+        folderTrees(repo, entry.commit, { doFetch, token, cache }),
+      ])
+      const current = latest.map.get(folder)
+      const before = installed.map.get(folder)
+      if (!current || !before) {
+        out[name] = { updateAvailable: false, reason: 'folder not found upstream' }
+        return
+      }
+      out[name] = { updateAvailable: current !== before, currentTree: current, installedTree: before }
     } catch (error) {
-      out[name] = { updateAvailable: false, reason: String(error && error.message || error).slice(0, 120) }
+      out[name] = { updateAvailable: false, reason: String((error && error.message) || error).slice(0, 120) }
     }
   }))
   return out

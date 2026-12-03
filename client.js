@@ -1,4 +1,4 @@
-/*! @local/dsh-skills-center 2.5.0 client half: the 技能中心 sidebar entry and the management panel. */
+/*! @local/dsh-skills-center 2.5.1 client half: the 技能中心 sidebar entry and the management panel. */
 window.__ModuleLoader__.load({
   id: '@local/dsh-skills-center',
   factory: (require) => {
@@ -1638,11 +1638,7 @@ window.__ModuleLoader__.load({
           h('div', { className: 'sw-comp-head' },
             h('div', { className: 'sw-comp-toolbar' },
               h(Button, { icon: 'refresh', disabled: cli.checking || writing, title: text.checkCliHint,
-                onClick: function () { checkCli() } }, cli.checking ? text.cliChecking : text.checkCli),
-              h(Button, { variant: 'primary', icon: 'plus', disabled: writing, title: text.addSkillHint,
-                onClick: openAddSkill }, text.addSkill)),
-            h('span', { className: 'sw-comp-meta', role: 'status', 'aria-live': 'polite' },
-              text.stats(installedRows.length, activeCount))),
+                onClick: function () { checkCli() } }, cli.checking ? text.cliChecking : text.checkCli))),
           h('p', { className: 'sw-group-hint' }, text.online.localEmpty),
           managedVisible.length
             ? h('ul', { className: 'sw-rows' }, managedVisible.map(function (row) {
