@@ -1,4 +1,4 @@
-/*! @local/dsh-skills-center 2.5.1 client half: the 技能中心 sidebar entry and the management panel. */
+/*! @local/dsh-skills-center 2.5.2 client half: the 技能中心 sidebar entry and the management panel. */
 window.__ModuleLoader__.load({
   id: '@local/dsh-skills-center',
   factory: (require) => {
@@ -477,7 +477,7 @@ window.__ModuleLoader__.load({
     function IconButton(props) {
       return h('button', {
         type: 'button',
-        className: 'sw-icon-btn' + (props.danger ? ' sw-icon-btn-danger' : ''),
+        className: 'sw-icon-btn' + (props.danger ? ' sw-icon-btn-danger' : '') + (props.className ? ' ' + props.className : ''),
         title: props.label,
         'aria-label': props.label,
         disabled: props.disabled,
@@ -1772,18 +1772,15 @@ window.__ModuleLoader__.load({
             h('h1', { className: 'sw-title' }, text.title),
             h('p', { className: 'sw-intro' }, text.intro)),
           h('div', { className: 'sw-toolbar' },
-            h(IconButton, {
+            tab !== 'skills' ? h(IconButton, {
               icon: 'refresh', label: tab === 'components' ? text.components.check : text.refresh,
               disabled: state.phase === 'loading' || writing || (tab === 'components' && comp.loading),
               onClick: function () { if (tab === 'components') loadComponents({ force: true }); else load(false) },
-            }),
+            }) : null,
             canCreate ? h(Button, {
               variant: 'primary', icon: 'plus', disabled: writing, title: text.addHint[tab],
               onClick: function () { openDraft(tab, null) },
-            }, text.add[tab]) : null,
-            tab === 'skills' ? h(Button, {
-              variant: 'primary', icon: 'plus', disabled: writing, title: text.addSkillHint, onClick: openAddSkill,
-            }, text.addSkill) : null)),
+            }, text.add[tab]) : null)),
 
         h('div', { className: 'sw-body', 'aria-busy': state.phase === 'loading' ? 'true' : 'false' },
           h('nav', { className: 'sw-tabs', role: 'tablist', onKeyDown: function (event) { var i = tabs.indexOf(tab); var n = event.key === 'ArrowRight' ? tabs[(i + 1) % tabs.length] : event.key === 'ArrowLeft' ? tabs[(i - 1 + tabs.length) % tabs.length] : event.key === 'Home' ? tabs[0] : event.key === 'End' ? tabs[tabs.length - 1] : null; if (!n) return; event.preventDefault(); setTab(n); setFilter('all'); var el = document.getElementById('sw-tab-' + n); if (el) el.focus(); } },
@@ -1834,7 +1831,16 @@ window.__ModuleLoader__.load({
               ],
               onChange: setFilter,
             }),
-            h('span', { className: 'sw-stats' }, text.stats(installedRows.length, activeCount)))
+            h('div', { className: 'sw-filter-end' },
+              tab === 'skills' ? h(IconButton, {
+                icon: 'refresh', label: text.refresh, className: state.phase === 'loading' ? 'is-spinning' : '',
+                disabled: state.phase === 'loading' || writing,
+                onClick: function () { load(false) },
+              }) : null,
+              tab === 'skills' ? h(Button, {
+                variant: 'primary', icon: 'plus', disabled: writing, title: text.addSkillHint, onClick: openAddSkill,
+              }, text.addSkill) : null,
+              h('span', { className: 'sw-stats' }, text.stats(installedRows.length, activeCount))))
             : null,
 
           h('div', { id: 'sw-panel-' + tab, role: 'tabpanel', 'aria-labelledby': 'sw-tab-' + tab, tabIndex: 0 }, content)),
@@ -1896,7 +1902,10 @@ window.__ModuleLoader__.load({
       '.sw-search-input::-webkit-search-cancel-button{display:none;}',
       '.sw-kbd{position:absolute;right:8px;min-width:18px;height:18px;padding:0 4px;border:.5px solid var(--dsw-alias-border-l3);border-radius:4px;font:inherit;font-size:11px;line-height:17px;text-align:center;color:var(--dsw-alias-label-tertiary);pointer-events:none;}',
       '.sw-search-input:focus~.sw-kbd,.sw-search-input:not(:placeholder-shown)~.sw-kbd{display:none;}',
-      '.sw-stats{margin-left:auto;font-size:12px;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums;}',
+      '.sw-stats{font-size:12px;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums;}',
+      '.sw-filter-end{margin-left:auto;display:flex;align-items:center;gap:10px;}',
+      '@keyframes sw-spin{to{transform:rotate(360deg)}}',
+      '.sw-icon-btn.is-spinning svg{animation:sw-spin .9s linear infinite;}',
 
       // segmented control
       '.sw-seg{display:inline-flex;padding:2px;gap:2px;border-radius:var(--dsw-radius-md,8px);background:var(--dsw-alias-fill-l1,var(--dsw-alias-bg-layer-2));}',
@@ -1978,7 +1987,7 @@ window.__ModuleLoader__.load({
       '.sw-skel-title{width:min(160px,50%);height:12px;margin:4px 0;}',
       '.sw-skel-desc{width:min(320px,80%);height:10px;margin:4px 0;}',
       '@keyframes sw-skel{0%{opacity:1}40%{opacity:.55}80%,to{opacity:1}}',
-      '@media (prefers-reduced-motion:reduce){.sw-skel,.sw-switch[data-pending=true] .sw-switch-thumb{animation:none;}.sw-switch-thumb,.sw-drawer,.sw-layer{transition:none;animation:none;}}',
+      '@media (prefers-reduced-motion:reduce){.sw-skel,.sw-switch[data-pending=true] .sw-switch-thumb{animation:none;}.sw-switch-thumb,.sw-drawer,.sw-layer{transition:none;animation:none;}.sw-icon-btn.is-spinning svg{animation:none;}}',
       '.sw-empty{display:flex;flex-direction:column;align-items:center;gap:8px;padding:40px 28px;text-align:center;border:.5px dashed var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-xl,12px);}',
       '.sw-empty-icon{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;margin-bottom:2px;border:.5px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-lg,10px);color:var(--dsw-alias-label-tertiary);background:var(--dsw-alias-bg-layer-1);}',
       '.sw-empty-title{margin:0;font-size:14px;font-weight:500;line-height:22px;color:var(--dsw-alias-label-primary);}',
