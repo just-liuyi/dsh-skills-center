@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-skills-center",
-  "version": "2.5.3",
+  "version": "2.5.4",
   "private": true,
   "type": "module",
   "scripts": {

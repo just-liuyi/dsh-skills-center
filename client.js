@@ -1,4 +1,4 @@
-/*! @local/dsh-skills-center 2.5.3 client half: the 技能中心 sidebar entry and the management panel. */
+/*! @local/dsh-skills-center 2.5.4 client half: the 技能中心 sidebar entry and the management panel. */
 window.__ModuleLoader__.load({
   id: '@local/dsh-skills-center',
   factory: (require) => {
@@ -1635,10 +1635,6 @@ window.__ModuleLoader__.load({
           return onlineGroups.find(function (source) { return source.id === row.sourceId })
         }
         content = h('div', { className: 'sw-components' },
-          h('div', { className: 'sw-comp-head' },
-            h('div', { className: 'sw-comp-toolbar' },
-              h(Button, { icon: 'refresh', disabled: cli.checking || writing, title: text.checkCliHint,
-                onClick: function () { checkCli() } }, cli.checking ? text.cliChecking : text.checkCli))),
           h('p', { className: 'sw-group-hint' }, text.online.localEmpty),
           managedVisible.length
             ? h('ul', { className: 'sw-rows' }, managedVisible.map(function (row) {
@@ -1834,8 +1830,10 @@ window.__ModuleLoader__.load({
                 onClick: function () { load(false) },
               }),
               tab === 'skills'
-                ? h(Button, { variant: 'primary', icon: 'plus', disabled: writing, title: text.addSkillHint, onClick: openAddSkill }, text.addSkill)
-                : canCreate ? h(Button, { variant: 'primary', icon: 'plus', disabled: writing, title: text.addHint[tab], onClick: function () { openDraft(tab, null) } }, text.add[tab]) : null,
+                ? h(Button, { icon: 'plus', disabled: writing, title: text.addSkillHint, onClick: openAddSkill }, text.addSkill)
+                : canCreate ? h(Button, { icon: 'plus', disabled: writing, title: text.addHint[tab], onClick: function () { openDraft(tab, null) } }, text.add[tab]) : null,
+              tab === 'skills' ? h(Button, { icon: 'refresh', disabled: cli.checking || writing, title: text.checkCliHint,
+                onClick: function () { checkCli() } }, cli.checking ? text.cliChecking : text.checkCli) : null,
               h('span', { className: 'sw-stats' }, text.stats(installedRows.length, activeCount))))
             : null,
 
