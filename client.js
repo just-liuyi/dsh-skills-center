@@ -1,4 +1,4 @@
-/*! @local/dsh-skills-center 2.5.7 client half: the 技能中心 sidebar entry and the management panel. */
+/*! @local/dsh-skills-center 2.5.8 client half: the 技能中心 sidebar entry and the management panel. */
 window.__ModuleLoader__.load({
   id: '@local/dsh-skills-center',
   factory: (require) => {
@@ -1793,7 +1793,7 @@ window.__ModuleLoader__.load({
                 onKeyDown: function (event) { if (event.key === 'Escape' && query) { event.preventDefault(); setQuery('') } },
               }),
               h('kbd', { className: 'sw-kbd', 'aria-hidden': 'true' }, '/')),
-            tab !== 'components' ? h(Segmented, {
+            h(Segmented, {
               label: text.filter.all,
               value: filter,
               options: [
@@ -1802,7 +1802,7 @@ window.__ModuleLoader__.load({
                 { value: 'off', label: text.filter.off, count: installedRows.length - activeCount },
               ],
               onChange: setFilter,
-            }) : null,
+            }),
             h('div', { className: 'sw-filter-end' },
               h(IconButton, {
                 icon: 'refresh', label: text.refresh, className: state.phase === 'loading' ? 'is-spinning' : '',
