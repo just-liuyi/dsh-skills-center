@@ -1,4 +1,4 @@
-/*! @local/dsh-skills-center 2.5.4 client half: the 技能中心 sidebar entry and the management panel. */
+/*! @local/dsh-skills-center 2.5.5 client half: the 技能中心 sidebar entry and the management panel. */
 window.__ModuleLoader__.load({
   id: '@local/dsh-skills-center',
   factory: (require) => {
@@ -184,6 +184,7 @@ window.__ModuleLoader__.load({
           updated: '已更新，重启 DeepSeek Harness 后加载新代码。', updatedOff: '已更新；该组件原本停用，仍保持停用。',
           unsupported: '当前环境没有插件管理器，无法检查和更新组件。',
           footer: '更新由宿主插件管理器执行：安装目标版本并保持原有启用状态，失败时恢复原版本。替换过的插件需要重启 DeepSeek Harness 才会加载新代码。',
+        count: function (n) { return n + ' 个组件' },
         },
         busyWrite: '上一次修改还在保存，请稍后再试。',
         reloadHint: '宿主会重新加载该服务器，现有连接可能短暂中断。',
@@ -363,6 +364,7 @@ window.__ModuleLoader__.load({
           updated: 'Updated. The new code loads after DeepSeek Harness restarts.', updatedOff: 'Updated. The component was disabled and stays disabled.',
           unsupported: 'This app has no plugin manager, so components cannot be checked or updated.',
           footer: 'The host plugin manager performs the update: it installs the target version with its previous on/off state and restores the old one on failure. A replaced plugin loads its new code after DeepSeek Harness restarts.',
+          count: function (n) { return n + ' component' + (n === 1 ? '' : 's') },
         },
         busyWrite: 'The previous change is still saving; try again in a moment.',
         reloadHint: 'The host reloads this server; existing connections may drop briefly.',
@@ -1044,7 +1046,7 @@ window.__ModuleLoader__.load({
           ? [row.serverName, row.command, (row.args || []).join(' '), row.url, row.id]
           : tab === 'skills'
             ? [row.name, row.description, row.whenToUse, row.source, row.sourceLabel, row.sourceUrl, source && source.label, source && source.url]
-            : tab === 'tools' ? [row.name, row.description] : [row.title, row.text, row.id]
+            : tab === 'tools' || tab === 'components' ? [row.name, row.description] : [row.title, row.text, row.id]
         return hay.join(' ').toLowerCase().indexOf(needle) !== -1
       }
       var visible = all.filter(function (row) { return matches(row) })
@@ -1185,15 +1187,6 @@ window.__ModuleLoader__.load({
         }
         await loadComponents({ force: true })
         return outcome
-      }
-
-      async function updateAllComponents() {
-        if (writing) return
-        var targets = comp.packages.filter(function (row) { return row.updateAvailable && !row.error }).map(function (row) { return row.name })
-        for (var i = 0; i < targets.length; i += 1) {
-          if (!aliveRef.current) return
-          await updateComponent(targets[i])
-        }
       }
 
       /* drafts */
@@ -1543,13 +1536,6 @@ window.__ModuleLoader__.load({
         var pending = comp.packages.filter(function (row) { return row.updateAvailable }).length
         var meta = comp.checking || comp.loading ? c.checking : checked ? c.lastChecked + ' · ' + componentClock(comp.at) : c.notChecked
         return h('div', { className: 'sw-components' },
-          h('div', { className: 'sw-comp-head' },
-            h('div', { className: 'sw-comp-toolbar' },
-              h(Button, { icon: 'refresh', disabled: comp.loading || writing, onClick: function () { loadComponents({ force: true }) } },
-                comp.checking || comp.loading ? c.checking : c.check),
-              h(Button, { variant: pending ? 'primary' : null, icon: 'refresh', disabled: comp.checking || comp.loading || writing || !checked || !pending, onClick: updateAllComponents },
-                c.updateAll + (pending ? ' (' + pending + ')' : ''))),
-            h('span', { className: 'sw-comp-meta', role: 'status', 'aria-live': 'polite' }, meta)),
           h('p', { className: 'sw-group-hint' }, c.hint),
           comp.error ? h('div', { className: 'sw-banner sw-source-error', role: 'alert' }, h(Icon, { name: 'warn' }), h('span', null, comp.error),
             h(Button, { disabled: comp.loading || writing, onClick: function () { loadComponents({ force: true }) } }, text.retry)) : null,
@@ -1798,7 +1784,7 @@ window.__ModuleLoader__.load({
           state.phase === 'error' && data ? h('div', { className: 'sw-banner sw-source-error', role: 'alert' }, h(Icon, { name: 'warn' }), h('span', null, text.loadFailed + ': ' + state.error),
             h(Button, { disabled: writing, onClick: function () { load(false) } }, text.retry)) : null,
 
-          tab !== 'components' ? h('div', { className: 'sw-filters' },
+          h('div', { className: 'sw-filters' },
             h('label', { className: 'sw-search' },
               h(Icon, { name: 'search', className: 'sw-search-icon' }),
               h('input', {
@@ -1813,7 +1799,7 @@ window.__ModuleLoader__.load({
                 onKeyDown: function (event) { if (event.key === 'Escape' && query) { event.preventDefault(); setQuery('') } },
               }),
               h('kbd', { className: 'sw-kbd', 'aria-hidden': 'true' }, '/')),
-            h(Segmented, {
+            tab !== 'components' ? h(Segmented, {
               label: text.filter.all,
               value: filter,
               options: [
@@ -1822,20 +1808,27 @@ window.__ModuleLoader__.load({
                 { value: 'off', label: text.filter.off, count: installedRows.length - activeCount },
               ],
               onChange: setFilter,
-            }),
+            }) : null,
             h('div', { className: 'sw-filter-end' },
-              h(IconButton, {
-                icon: 'refresh', label: text.refresh, className: state.phase === 'loading' ? 'is-spinning' : '',
-                disabled: state.phase === 'loading' || writing,
-                onClick: function () { load(false) },
-              }),
-              tab === 'skills'
+              tab === 'components'
+                ? h(Button, {
+                  icon: 'refresh', className: comp.checking || comp.loading ? 'is-spinning' : '',
+                  disabled: comp.loading || writing,
+                  onClick: function () { loadComponents({ force: true }) },
+                }, comp.checking || comp.loading ? text.components.checking : text.components.check)
+                : h(IconButton, {
+                  icon: 'refresh', label: text.refresh, className: state.phase === 'loading' ? 'is-spinning' : '',
+                  disabled: state.phase === 'loading' || writing,
+                  onClick: function () { load(false) },
+                }),
+              tab !== 'components' && (tab === 'skills'
                 ? h(Button, { icon: 'plus', disabled: writing, title: text.addSkillHint, onClick: openAddSkill }, text.addSkill)
-                : canCreate ? h(Button, { icon: 'plus', disabled: writing, title: text.addHint[tab], onClick: function () { openDraft(tab, null) } }, text.add[tab]) : null,
-              tab === 'skills' ? h(Button, { icon: 'refresh', disabled: cli.checking || writing, title: text.checkCliHint,
+                : canCreate ? h(Button, { icon: 'plus', disabled: writing, title: text.addHint[tab], onClick: function () { openDraft(tab, null) } }, text.add[tab]) : null),
+              tab !== 'components' && tab === 'skills' ? h(Button, { icon: 'refresh', disabled: cli.checking || writing, title: text.checkCliHint,
                 onClick: function () { checkCli() } }, cli.checking ? text.cliChecking : text.checkCli) : null,
-              h('span', { className: 'sw-stats' }, text.stats(installedRows.length, activeCount))))
-            : null,
+              h('span', { className: 'sw-stats' }, tab === 'components'
+                ? text.components.count(comp.packages.length) + (comp.checked ? ' · ' + text.components.lastChecked + ' ' + componentClock(comp.at) : '')
+                : text.stats(installedRows.length, activeCount)))),
 
           h('div', { id: 'sw-panel-' + tab, role: 'tabpanel', 'aria-labelledby': 'sw-tab-' + tab, tabIndex: 0 }, content)),
 
@@ -1899,7 +1892,7 @@ window.__ModuleLoader__.load({
       '.sw-stats{font-size:12px;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums;}',
       '.sw-filter-end{margin-left:auto;display:flex;align-items:center;gap:10px;}',
       '@keyframes sw-spin{to{transform:rotate(360deg)}}',
-      '.sw-icon-btn.is-spinning svg{animation:sw-spin .9s linear infinite;}',
+      '.sw-icon-btn.is-spinning svg,.sw-btn.is-spinning svg{animation:sw-spin .9s linear infinite;}',
 
       // segmented control
       '.sw-seg{display:inline-flex;padding:2px;gap:2px;border-radius:var(--dsw-radius-md,8px);background:var(--dsw-alias-fill-l1,var(--dsw-alias-bg-layer-2));}',
