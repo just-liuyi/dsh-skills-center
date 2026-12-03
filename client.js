@@ -1,4 +1,4 @@
-/*! @local/dsh-skills-center 2.5.5 client half: the 技能中心 sidebar entry and the management panel. */
+/*! @local/dsh-skills-center 2.5.6 client half: the 技能中心 sidebar entry and the management panel. */
 window.__ModuleLoader__.load({
   id: '@local/dsh-skills-center',
   factory: (require) => {
@@ -1752,13 +1752,7 @@ window.__ModuleLoader__.load({
         h('header', { className: 'sw-head' },
           h('div', { className: 'sw-heading' },
             h('h1', { className: 'sw-title' }, text.title),
-            h('p', { className: 'sw-intro' }, text.intro)),
-          tab === 'components' ? h('div', { className: 'sw-toolbar' },
-            h(IconButton, {
-              icon: 'refresh', label: text.components.check,
-              disabled: state.phase === 'loading' || writing || comp.loading,
-              onClick: function () { loadComponents({ force: true }) },
-            })) : null),
+            h('p', { className: 'sw-intro' }, text.intro))),
 
         h('div', { className: 'sw-body', 'aria-busy': state.phase === 'loading' ? 'true' : 'false' },
           h('nav', { className: 'sw-tabs', role: 'tablist', onKeyDown: function (event) { var i = tabs.indexOf(tab); var n = event.key === 'ArrowRight' ? tabs[(i + 1) % tabs.length] : event.key === 'ArrowLeft' ? tabs[(i - 1 + tabs.length) % tabs.length] : event.key === 'Home' ? tabs[0] : event.key === 'End' ? tabs[tabs.length - 1] : null; if (!n) return; event.preventDefault(); setTab(n); setFilter('all'); var el = document.getElementById('sw-tab-' + n); if (el) el.focus(); } },
@@ -1810,17 +1804,16 @@ window.__ModuleLoader__.load({
               onChange: setFilter,
             }) : null,
             h('div', { className: 'sw-filter-end' },
-              tab === 'components'
-                ? h(Button, {
-                  icon: 'refresh', className: comp.checking || comp.loading ? 'is-spinning' : '',
-                  disabled: comp.loading || writing,
-                  onClick: function () { loadComponents({ force: true }) },
-                }, comp.checking || comp.loading ? text.components.checking : text.components.check)
-                : h(IconButton, {
-                  icon: 'refresh', label: text.refresh, className: state.phase === 'loading' ? 'is-spinning' : '',
-                  disabled: state.phase === 'loading' || writing,
-                  onClick: function () { load(false) },
-                }),
+              h(IconButton, {
+                icon: 'refresh', label: text.refresh, className: state.phase === 'loading' ? 'is-spinning' : '',
+                disabled: state.phase === 'loading' || writing,
+                onClick: function () { load(false) },
+              }),
+              tab === 'components' ? h(Button, {
+                icon: 'refresh', className: comp.checking || comp.loading ? 'is-spinning' : '',
+                disabled: comp.loading || writing,
+                onClick: function () { loadComponents({ force: true }) },
+              }, comp.checking || comp.loading ? text.components.checking : text.components.check) : null,
               tab !== 'components' && (tab === 'skills'
                 ? h(Button, { icon: 'plus', disabled: writing, title: text.addSkillHint, onClick: openAddSkill }, text.addSkill)
                 : canCreate ? h(Button, { icon: 'plus', disabled: writing, title: text.addHint[tab], onClick: function () { openDraft(tab, null) } }, text.add[tab]) : null),
@@ -1892,7 +1885,7 @@ window.__ModuleLoader__.load({
       '.sw-stats{font-size:12px;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums;}',
       '.sw-filter-end{margin-left:auto;display:flex;align-items:center;gap:10px;}',
       '@keyframes sw-spin{to{transform:rotate(360deg)}}',
-      '.sw-icon-btn.is-spinning svg,.sw-btn.is-spinning svg{animation:sw-spin .9s linear infinite;}',
+      '.sw-icon-btn.is-spinning svg,.sw-btn.is-spinning svg{animation:sw-spin 1.8s linear infinite;}',
 
       // segmented control
       '.sw-seg{display:inline-flex;padding:2px;gap:2px;border-radius:var(--dsw-radius-md,8px);background:var(--dsw-alias-fill-l1,var(--dsw-alias-bg-layer-2));}',
