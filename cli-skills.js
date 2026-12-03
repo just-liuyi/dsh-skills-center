@@ -196,6 +196,26 @@ function repoParts(source) {
  * identical tree. So "update available" means the folder's tree id at HEAD differs from the
  * tree id at the commit recorded in the lock.
  */
+const CACHE_TTL_MS = 5 * 60 * 1000
+const sharedTreeCache = new Map()
+
+/** Clear the upstream cache; used by tests and after an explicit refresh. */
+export function clearCliCheckCache() {
+  sharedTreeCache.clear()
+}
+
+function cached(cache, key, factory) {
+  const hit = cache.get(key)
+  if (hit && hit.expiresAt > Date.now()) return hit.promise
+  const promise = Promise.resolve().then(factory)
+  cache.set(key, { expiresAt: Date.now() + CACHE_TTL_MS, promise })
+  promise.catch(() => {
+    const current = cache.get(key)
+    if (current && current.promise === promise) cache.delete(key)
+  })
+  return promise
+}
+
 async function githubJson(url, { doFetch, token }) {
   const headers = { accept: 'application/vnd.github+json', 'user-agent': 'dsh-skills-center' }
   if (token) headers.authorization = `Bearer ${token}`
@@ -205,9 +225,8 @@ async function githubJson(url, { doFetch, token }) {
 }
 
 async function folderTrees(repo, ref, { doFetch, token, cache }) {
-  const key = `${repo}@${ref}`
-  if (cache.has(key)) return cache.get(key)
-  const promise = (async () => {
+  const key = `tree:${repo}@${ref}`
+  return cached(cache, key, async () => {
     const url = `https://api.github.com/repos/${repo}/git/trees/${encodeURIComponent(ref)}?recursive=1`
     const body = await githubJson(url, { doFetch, token })
     const map = new Map()
@@ -215,30 +234,25 @@ async function folderTrees(repo, ref, { doFetch, token, cache }) {
       if (entry && entry.type === 'tree' && typeof entry.path === 'string') map.set(entry.path, entry.sha)
     }
     return { map, truncated: Boolean(body && body.truncated) }
-  })()
-  cache.set(key, promise)
-  return promise
+  })
 }
 
 async function headRef(repo, { doFetch, token, cache }) {
-  if (cache.has('head:' + repo)) return cache.get('head:' + repo)
-  const promise = (async () => {
+  return cached(cache, 'head:' + repo, async () => {
     const body = await githubJson(`https://api.github.com/repos/${repo}/commits/HEAD`, { doFetch, token })
     const sha = body && typeof body.sha === 'string' ? body.sha : ''
     if (!sha) throw new Error('no head commit')
     return sha
-  })()
-  cache.set('head:' + repo, promise)
-  return promise
+  })
 }
 
-export async function checkCliUpdates(home = homedir(), { doFetch = (...args) => globalThis.fetch(...args), token = process.env.GITHUB_TOKEN, names } = {}) {
+export async function checkCliUpdates(home = homedir(), { doFetch = (...args) => globalThis.fetch(...args), token = process.env.GITHUB_TOKEN, names, cache } = {}) {
   const lock = await readCliSkills(home)
   const only = Array.isArray(names) ? new Set(names.filter((name) => lock[name])) : null
   const targets = Object.keys(lock).filter((name) => !only || only.has(name))
   const out = {}
   if (!targets.length) return out
-  const cache = new Map()
+  const store = cache || sharedTreeCache
   await Promise.all(targets.map(async (name) => {
     const entry = lock[name]
     const parts = repoParts(entry.source)
@@ -248,15 +262,15 @@ export async function checkCliUpdates(home = homedir(), { doFetch = (...args) =>
     if (!entry.commit) { out[name] = { updateAvailable: false, reason: 'no installed commit' }; return }
     const repo = `${parts.owner}/${parts.repo}`
     try {
-      const head = await headRef(repo, { doFetch, token, cache })
+      const head = await headRef(repo, { doFetch, token, cache: store })
       const [latest, installed] = await Promise.all([
-        folderTrees(repo, head, { doFetch, token, cache }),
-        folderTrees(repo, entry.commit, { doFetch, token, cache }),
+        folderTrees(repo, head, { doFetch, token, cache: store }),
+        folderTrees(repo, entry.commit, { doFetch, token, cache: store }),
       ])
       const current = latest.map.get(folder)
       const before = installed.map.get(folder)
       if (!current || !before) {
-        out[name] = { updateAvailable: false, reason: 'folder not found upstream' }
+        out[name] = { updateAvailable: false, reason: latest.truncated || installed.truncated ? 'tree truncated by GitHub' : 'folder not found upstream' }
         return
       }
       out[name] = { updateAvailable: current !== before, currentTree: current, installedTree: before }

@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { EventEmitter } from 'node:events'
-import { addCliSkill, checkCliUpdates, normalizeRepo, parseAddCommand, parseCliLock, readCliSkills, stripProxyConfig, updateCliSkill } from '../cli-skills.js'
+import { addCliSkill, checkCliUpdates, clearCliCheckCache, normalizeRepo, parseAddCommand, parseCliLock, readCliSkills, stripProxyConfig, updateCliSkill } from '../cli-skills.js'
 
 const lock = (skills) => JSON.stringify({ version: 3, skills })
 
@@ -126,6 +126,7 @@ test('adding a skill runs the CLI with the universal target', async (t) => {
 })
 
 test('update check compares the skill folder tree at HEAD with the installed commit', async () => {
+  clearCliCheckCache()
   const home = await mkdtemp(join(tmpdir(), 'dsh-cli-skill-test-'))
   try {
     await mkdir(join(home, '.agents'), { recursive: true })
@@ -163,6 +164,7 @@ test('update check compares the skill folder tree at HEAD with the installed com
 })
 
 test('a rate-limited update check reports the reason without claiming an update', async () => {
+  clearCliCheckCache()
   const home = await mkdtemp(join(tmpdir(), 'dsh-cli-skill-test-'))
   try {
     await mkdir(join(home, '.agents'), { recursive: true })
@@ -194,4 +196,26 @@ test('a command installs through the CLI exactly like the parsed repo/skill', as
   assert.equal(result.repo, 'vercel-labs/skills')
   assert.equal(result.skill, 'find-skills')
   assert.match([record[0].command].concat(record[0].args).join(' '), /add vercel-labs\/skills --skill find-skills/)
+})
+
+test('repeated update checks reuse the cached upstream trees', async () => {
+  clearCliCheckCache()
+  const home = await mkdtemp(join(tmpdir(), 'dsh-cli-skill-test-'))
+  try {
+    await mkdir(join(home, '.agents'), { recursive: true })
+    await writeFile(join(home, '.agents', '.skill-lock.json'), lock({
+      'cf-cli': { source: 'cache/skills', skillPath: 'skills/cf-cli/SKILL.md', commit: 'OLD' },
+    }))
+    let calls = 0
+    const doFetch = async (url) => {
+      calls += 1
+      if (String(url).endsWith('/commits/HEAD')) return { ok: true, async json() { return { sha: 'HEAD1' } } }
+      return { ok: true, async json() { return { tree: [{ path: 'skills/cf-cli', type: 'tree', sha: 'T' }] } } }
+    }
+    const first = await checkCliUpdates(home, { doFetch })
+    assert.equal(first['cf-cli'].updateAvailable, false)
+    const afterFirst = calls
+    await checkCliUpdates(home, { doFetch })
+    assert.equal(calls, afterFirst, 'a second check within the TTL must not hit the network')
+  } finally { await rm(home, { recursive: true, force: true }) }
 })

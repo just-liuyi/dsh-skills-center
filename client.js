@@ -1,4 +1,4 @@
-/*! @local/dsh-skills-center 2.5.10 client half: the 技能中心 sidebar entry and the management panel. */
+/*! @local/dsh-skills-center 2.6.0 client half: the 技能中心 sidebar entry and the management panel. */
 window.__ModuleLoader__.load({
   id: '@local/dsh-skills-center',
   factory: (require) => {
@@ -112,6 +112,7 @@ window.__ModuleLoader__.load({
         cliChecking: '检测中…',
         cliFound: '发现 {n} 个可更新',
         cliAllCurrent: '全部已是最新',
+        noManagedSkills: '没有可管理的技能，下面列出的是只读技能。',
         skillsReadOnly: '只读技能',
         skillsReadOnlyHint: '由当前项目、内置包或其他插件提供，只能查看；如需改动请在对应位置处理。',
         sourcesTitle: '来源管理',
@@ -125,8 +126,6 @@ window.__ModuleLoader__.load({
         installing: '正在安装…',
         installed: '已安装',
         installFailed: '安装失败',
-        repoRequired: '请填写仓库',
-        skillRequired: '请填写技能名',
         saveShortcut: 'Ctrl + S 保存',
         confirmTitle: { skills: '删除 Skill', mcp: '删除 MCP 服务器', prompts: '删除提示词' },
         confirmBody: {
@@ -137,46 +136,26 @@ window.__ModuleLoader__.load({
         toast: {
           saved: '已保存', created: '已创建', removed: '已删除', enabled: '已启用', disabled: '已停用',
         },
-        online: {
-          local: '本地安装', remote: '在线安装', scope: '安装来源', add: '添加技能', addHint: '添加技能（N）',
-          searchMode: '搜索技能', linkMode: '从链接添加', searchLabel: '搜索 skills.sh', searchPlaceholder: '例如 Cloudflare、React、代码审查',
-          searchNote: '从 skills.sh 搜索并直接添加技能，新增默认停用，回到列表后手动开启。', searchSubmit: '搜索', searching: '正在搜索 skills.sh…',
-          searchStart: '搜索你需要的技能', searchStartHint: '输入产品、框架或任务关键词，按 Enter 或点击搜索。',
-          searchEmpty: '没有找到相关技能', searchEmptyHint: '换一个关键词，或切换到「从链接添加」。', searchError: '搜索未完成，请检查网络后重试。',
-          results: function (n) { return n + ' 个搜索结果' }, installs: function (n) { return n.toLocaleString('zh-CN') + ' 次安装' },
-          resultPreview: '添加', resultInstalled: '已添加', unsupportedResult: '暂不支持此来源',
-          adding: '正在添加技能…', addedDisabled: '已添加，默认停用，请在列表开启。', alreadyAdded: '已添加，现有启停状态保持不变。', returnToList: '回到技能列表',
-          backSearch: '返回搜索结果', backLink: '更换链接', previewFilter: '筛选此来源的技能', visibleSelect: '全选当前结果',
-          noPreviewMatches: '没有匹配的技能', clearPreviewFilter: '清除筛选', selectedHint: '新增技能默认停用，添加后请在列表手动开启；已存在技能的状态不变。',
-          linkNote: '粘贴 GitHub 或 skills.sh 链接，先预览再安装。', previewTitle: '确认技能', previewCount: function (n) { return '已解析 ' + n + ' 个技能' },
-          installedPreviewHint: '已安装的技能可在此更新；安装按钮只处理勾选的未安装技能。',
+        online: { add: '添加技能', addHint: '添加技能（N）',
+          results: function (n) { return n + ' 个搜索结果' }, installs: function (n) { return n.toLocaleString('zh-CN') + ' 次安装' }, previewCount: function (n) { return '已解析 ' + n + ' 个技能' },
           localEmpty: '安装技能请在对话里直接告诉助手，例如「用 npx 安装 xxx」或「把某个 GitHub 仓库的 skill 装上」，装好后会自动出现在这里。',
-          searchRequired: '先输入搜索关键词。', previewFailed: '未能读取技能，请重试或更换链接。',
           note: '按在线来源管理 Skill；安装后保存在本地，可独立启停和更新。',
           emptyTitle: '还没有在线来源', empty: '点击右上角「添加技能」，搜索 skills.sh 或从 GitHub、skills.sh 链接选择安装。',
           url: '技能或仓库链接', urlHint: '支持 GitHub、skills.sh 技能详情链接，以及 owner/repo 简写。',
-          urlError: '请输入 GitHub、skills.sh 技能详情链接或 owner/repo。', preview: '预览技能', previewing: '正在读取技能…',
-          previewNote: '选择要安装的 Skill。默认安装到用户范围，当前项目技能仍只读。',
-          available: '未安装', installed: '已安装', conflict: '本地已存在', modified: '本地已修改', updateAvailable: '有更新',
-          install: '安装', installSelected: '添加所选', installing: '正在添加所选技能…', installedDone: '技能已添加，新增默认停用，请在列表开启。',
-          selected: function (n) { return '已选择 ' + n + ' 项' }, selectAll: '选择可安装项', clearSelection: '清空选择',
-          associate: '关联内容一致的本地技能', associateHint: '明确允许为已有技能建立来源关联；内容有差异时会拒绝，不会覆盖。',
-          conflictHint: '已有同名技能。仅内容一致时可勾选上方的关联选项后添加。',
-          noSkills: '这个来源没有可展示的 Skill。', noneSelected: '选择至少一个技能后安装。',
+          available: '未安装', installed: '已安装', modified: '本地已修改', updateAvailable: '有更新',
+          install: '安装', installing: '正在添加所选技能…',
+          selected: function (n) { return '已选择 ' + n + ' 项' },
           refresh: '刷新来源', refreshing: '正在刷新来源…', refreshed: '来源列表已刷新，已安装内容未更新',
           update: '更新', updating: '正在更新技能…', updated: '技能已更新', uninstall: '卸载',
           uninstallTitle: '卸载在线 Skill', uninstallBody: function (n) { return '将卸载「' + n + '」的本地内容，仍可从来源重新安装。' },
           removeSource: '删除来源', removeSourceTitle: '删除在线来源',
           removeSourceBody: function (label, count) { return '将删除来源「' + label + '」及其下 ' + count + ' 个技能，此操作不可撤销。' },
-          partialHint: '按需导入：当前仅管理已解析的技能，可搜索或通过仓库链接添加其他技能。',
-          expandAll: '全部展开', collapseAll: '全部折叠', expandSource: '展开来源', collapseSource: '折叠来源',
           summary: function (installed, total, on) { return '已管理 ' + installed + ' 项 · 已启用 ' + on },
-          source: '来源', openSource: '打开 GitHub 来源', version: '版本', managedNote: '此技能由在线来源管理。内容仅供查看，启停和更新请在列表中操作。',
-          busy: '任务进行中，请等待完成后关闭。', inspect: '查看并选择安装', notChecked: '尚未检查更新', upstreamRemoved: '上游已移除',
+          source: '来源', version: '版本', managedNote: '此技能由在线来源管理。内容仅供查看，启停和更新请在列表中操作。', notChecked: '尚未检查更新', upstreamRemoved: '上游已移除',
         },
         components: {
           hint: '检查本机通过 npm 安装的组件在 registry 上的最新版本，并可一键更新。git、本地链接等来源没有可比对的版本。',
-          check: '检查更新', checking: '正在检查…', updateAll: '全部更新', update: '更新', updating: '更新中…',
+          check: '检查更新', checking: '正在检查…', update: '更新', updating: '更新中…',
           installed: '已安装', latest: '最新', upToDate: '已是最新', available: '可更新', failed: '检查失败', prerelease: '预发布', disabled: '已停用',
           neverChecked: '尚未检查', pendingCheck: '待检查', lastChecked: '上次检查', empty: '没有通过 npm 安装的组件。', allCurrent: '所有 npm 组件都是最新版本。',
           skippedTitle: '不支持自动更新的组件', skippedHint: '这些组件不是从 npm 安装的，无法按版本号比较：',
@@ -286,6 +265,7 @@ window.__ModuleLoader__.load({
         cliChecking: 'Checking…',
         cliFound: '{n} update(s) found',
         cliAllCurrent: 'All up to date',
+        noManagedSkills: 'No manageable skills here; the list below is read-only.',
         skillsReadOnly: 'Read-only skills',
         skillsReadOnlyHint: 'Provided by the workspace, bundled packages or other plugins. They are view-only here.',
         sourcesTitle: 'Sources',
@@ -305,8 +285,6 @@ window.__ModuleLoader__.load({
         installing: 'Installing…',
         installed: 'Installed',
         installFailed: 'Install failed',
-        repoRequired: 'Enter a repository',
-        skillRequired: 'Enter a skill name',
         saveShortcut: 'Ctrl + S to save',
         confirmTitle: { skills: 'Delete skill', mcp: 'Delete MCP server', prompts: 'Delete prompt' },
         confirmBody: {
@@ -317,46 +295,26 @@ window.__ModuleLoader__.load({
         toast: {
           saved: 'Saved', created: 'Created', removed: 'Deleted', enabled: 'Enabled', disabled: 'Disabled',
         },
-        online: {
-          local: 'Local installs', remote: 'Online installs', scope: 'Installation source', add: 'Add skill', addHint: 'Add skill (N)',
-          searchMode: 'Search skills', linkMode: 'Add from link', searchLabel: 'Search skills.sh', searchPlaceholder: 'For example Cloudflare, React, code review',
-          searchNote: 'Search skills.sh and add skills directly. New skills stay disabled until you enable them in the list.', searchSubmit: 'Search', searching: 'Searching skills.sh…',
-          searchStart: 'Find a skill for your task', searchStartHint: 'Enter a product, framework or task, then press Enter or Search.',
-          searchEmpty: 'No matching skills', searchEmptyHint: 'Try another keyword, or switch to “Add from link”.', searchError: 'Search failed. Check your connection and try again.',
-          results: function (n) { return n + ' search results' }, installs: function (n) { return n.toLocaleString('en-US') + ' installs' },
-          resultPreview: 'Add', resultInstalled: 'Added', unsupportedResult: 'Source not supported yet',
-          adding: 'Adding skill…', addedDisabled: 'Added and disabled by default. Enable it in the skill list.', alreadyAdded: 'Already added. Its enabled state is unchanged.', returnToList: 'Back to skill list',
-          backSearch: 'Back to results', backLink: 'Change link', previewFilter: 'Filter skills in this source', visibleSelect: 'Select visible',
-          noPreviewMatches: 'No matching skills', clearPreviewFilter: 'Clear filter', selectedHint: 'New skills stay disabled until you enable them in the list. Existing skills keep their enabled state.',
-          linkNote: 'Paste a GitHub or skills.sh link, then review before installing.', previewTitle: 'Review skills', previewCount: function (n) { return n + ' skills ready to review' },
-          installedPreviewHint: 'Installed skills can be updated here. Install only handles selected, uninstalled skills.',
+        online: { add: 'Add skill', addHint: 'Add skill (N)',
+          results: function (n) { return n + ' search results' }, installs: function (n) { return n.toLocaleString('en-US') + ' installs' }, previewCount: function (n) { return n + ' skills ready to review' },
           localEmpty: 'Ask the assistant in chat to install a skill — for example "install xxx with npx" or "add the skill from this GitHub repo". It appears here once installed.',
-          searchRequired: 'Enter a search keyword first.', previewFailed: 'Could not read this skill. Retry or use another link.',
           note: 'Manage skills by online source. Installed skills are stored locally and can be toggled or updated individually.',
           emptyTitle: 'No online sources yet', empty: 'Use “Add skill” in the top-right to search skills.sh or install from a GitHub or skills.sh link.',
           url: 'Skill or repository link', urlHint: 'Accepts GitHub and skills.sh skill links, as well as owner/repo shorthand.',
-          urlError: 'Enter a GitHub or skills.sh skill link, or owner/repo.', preview: 'Preview skills', previewing: 'Reading skills…',
-          previewNote: 'Choose skills to install for your user. Project skills remain read-only.',
-          available: 'Not installed', installed: 'Installed', conflict: 'Already exists locally', modified: 'Locally modified', updateAvailable: 'Update available',
-          install: 'Install', installSelected: 'Add selected', installing: 'Adding selected skills…', installedDone: 'Skills added. New skills stay disabled until you enable them in the list.',
-          selected: function (n) { return n + ' selected' }, selectAll: 'Select installable', clearSelection: 'Clear selection',
-          associate: 'Associate identical local skills', associateHint: 'Explicitly allow linking existing skills to this source. Different content is rejected and never overwritten.',
-          conflictHint: 'A skill with this name exists. Enable association above only if its content is identical.',
-          noSkills: 'No skills are available in this source.', noneSelected: 'Select at least one skill to install.',
+          available: 'Not installed', installed: 'Installed', modified: 'Locally modified', updateAvailable: 'Update available',
+          install: 'Install', installing: 'Adding selected skills…',
+          selected: function (n) { return n + ' selected' },
           refresh: 'Refresh source', refreshing: 'Refreshing source…', refreshed: 'Source list refreshed; installed content was not updated',
           update: 'Update', updating: 'Updating skill…', updated: 'Skill updated', uninstall: 'Uninstall',
           uninstallTitle: 'Uninstall online skill', uninstallBody: function (n) { return 'The local content of “' + n + '” will be uninstalled. You can install it again from its source.' },
           removeSource: 'Delete source', removeSourceTitle: 'Delete online source',
           removeSourceBody: function (label, count) { return '“' + label + '” and its ' + count + ' skills will be deleted. This cannot be undone.' },
-          partialHint: 'Imported on demand: only resolved skills are managed here. Search or use the repository link to add other skills.',
-          expandAll: 'Expand all', collapseAll: 'Collapse all', expandSource: 'Expand source', collapseSource: 'Collapse source',
           summary: function (installed, total, on) { return installed + ' managed · ' + on + ' enabled' },
-          source: 'Source', openSource: 'Open GitHub source', version: 'Version', managedNote: 'This skill is managed by an online source. View its content here; use the list to toggle or update it.',
-          busy: 'A task is running. Wait for it to finish before closing.', inspect: 'View and choose skills', notChecked: 'Updates not checked yet', upstreamRemoved: 'Removed upstream',
+          source: 'Source', version: 'Version', managedNote: 'This skill is managed by an online source. View its content here; use the list to toggle or update it.', notChecked: 'Updates not checked yet', upstreamRemoved: 'Removed upstream',
         },
         components: {
           hint: 'Check every component installed from npm against its newest registry release and update it in one click. Git, local links and other sources have no comparable version.',
-          check: 'Check for updates', checking: 'Checking…', updateAll: 'Update all', update: 'Update', updating: 'Updating…',
+          check: 'Check for updates', checking: 'Checking…', update: 'Update', updating: 'Updating…',
           installed: 'Installed', latest: 'Latest', upToDate: 'Up to date', available: 'Update available', failed: 'Check failed', prerelease: 'Prerelease', disabled: 'Disabled',
           neverChecked: 'Never checked', pendingCheck: 'Not checked yet', lastChecked: 'Last checked', empty: 'No component was installed from npm.', allCurrent: 'Every npm component is up to date.',
           skippedTitle: 'Components without automatic updates', skippedHint: 'These were not installed from npm, so there is no version to compare:',
@@ -867,7 +825,7 @@ window.__ModuleLoader__.load({
       var compState = React.useState({ phase: 'idle', loading: false, checking: false, checked: false, packages: [], skipped: [], error: null, at: null, supported: true, reason: null, running: null, notices: {} })
       var comp = compState[0], setComp = compState[1]
       // CLI-managed skill updates: checked automatically when the Skill tab opens.
-      var cliState = React.useState({ checking: false, updates: {}, at: null, error: null })
+      var cliState = React.useState({ checking: false, updates: {} })
       var cli = cliState[0], setCli = cliState[1]
       var addSkillState = React.useState(null)
       var addState = addSkillState[0], setAddState = addSkillState[1]
@@ -959,13 +917,13 @@ window.__ModuleLoader__.load({
           var value = await call('skill.cliCheck', { names: names })
           if (!aliveRef.current || request !== cliRequestRef.current) return
           var updates = (value && value.updates) || {}
-          setCli({ checking: false, updates: updates, at: (value && value.at) || null, error: null })
+          setCli({ checking: false, updates: updates })
           var count = Object.keys(updates).filter(function (name) { return updates[name] && updates[name].updateAvailable }).length
           if (count > 0) notify('ok', text.cliFound.replace('{n}', String(count)))
           else notify('ok', text.cliAllCurrent)
         } catch (error) {
           if (!aliveRef.current || request !== cliRequestRef.current) return
-          setCli(function (prev) { return Object.assign({}, prev, { checking: false, error: String((error && error.message) || error) }) })
+          setCli(function (prev) { return Object.assign({}, prev, { checking: false }) })
         }
       }, [state.data])
 
@@ -1037,7 +995,8 @@ window.__ModuleLoader__.load({
       }).filter(function (source) { return source.skills.length > 0 })
       var compTotal = tab === 'components' ? comp.packages.length + comp.skipped.length : 0
       var compOn = tab === 'components' ? comp.packages.concat(comp.skipped).filter(function (row) { return row.enabled !== false }).length : 0
-      var installedRows = tab === 'components' ? { length: compTotal } : all.filter(function (row) { return row.installed !== false })
+      var installedRows = all.filter(function (row) { return row.installed !== false })
+      var totalCount = tab === 'components' ? compTotal : installedRows.length
       var activeCount = tab === 'components' ? compOn : installedRows.filter(function (row) { return isOn(tab, row) }).length
       var needle = query.trim().toLowerCase()
       function matches(row, source) {
@@ -1107,7 +1066,6 @@ window.__ModuleLoader__.load({
         if (outcome === 'ok') {
           notify('ok', text.cliUpdated.replace('{name}', row.name))
           // Re-check after updating so the button reflects the new state.
-          setCli(function (prev) { return Object.assign({}, prev, { at: null }) })
         }
         else if (outcome === 'busy') notify('error', text.busyWrite)
       }
@@ -1134,7 +1092,6 @@ window.__ModuleLoader__.load({
         setOperation(null)
         if (outcome === 'ok') {
           setAddState(null)
-          setCli(function (prev) { return Object.assign({}, prev, { at: null }) })
           notify('ok', text.installed)
         } else {
           patchAdd({ phase: 'idle', error: failure || text.installFailed })
@@ -1545,7 +1502,6 @@ window.__ModuleLoader__.load({
         // switching to 已启用/已停用 would leave the list unchanged.
         var packagesVisible = visible
         var pending = comp.packages.filter(function (row) { return row.updateAvailable }).length
-        var meta = comp.checking || comp.loading ? c.checking : checked ? c.lastChecked + ' · ' + componentClock(comp.at) : c.notChecked
         return h('div', { className: 'sw-components' },
           h('p', { className: 'sw-group-hint' }, c.hint),
           comp.error ? h('div', { className: 'sw-banner sw-source-error', role: 'alert' }, h(Icon, { name: 'warn' }), h('span', null, comp.error),
@@ -1647,7 +1603,7 @@ window.__ModuleLoader__.load({
               }
               return renderRow('skills', row)
             }))
-            : h('p', { className: 'sw-comp-note' }, text.emptyTitle.skills),
+            : h('p', { className: 'sw-comp-note' }, readOnlyVisible.length ? text.noManagedSkills : text.emptyTitle.skills),
           readOnlyVisible.length
             ? h('details', { className: 'sw-comp-skipped' },
               h('summary', null, text.skillsReadOnly + ' (' + readOnlyVisible.length + ')'),
@@ -1772,7 +1728,7 @@ window.__ModuleLoader__.load({
             h('p', { className: 'sw-intro' }, text.intro))),
 
         h('div', { className: 'sw-body', 'aria-busy': state.phase === 'loading' ? 'true' : 'false' },
-          h('nav', { className: 'sw-tabs', role: 'tablist', onKeyDown: function (event) { var i = tabs.indexOf(tab); var n = event.key === 'ArrowRight' ? tabs[(i + 1) % tabs.length] : event.key === 'ArrowLeft' ? tabs[(i - 1 + tabs.length) % tabs.length] : event.key === 'Home' ? tabs[0] : event.key === 'End' ? tabs[tabs.length - 1] : null; if (!n) return; event.preventDefault(); setTab(n); setFilter('all'); var el = document.getElementById('sw-tab-' + n); if (el) el.focus(); } },
+          h('nav', { className: 'sw-tabs', role: 'tablist', onKeyDown: function (event) { var i = tabs.indexOf(tab); var n = event.key === 'ArrowRight' ? tabs[(i + 1) % tabs.length] : event.key === 'ArrowLeft' ? tabs[(i - 1 + tabs.length) % tabs.length] : event.key === 'Home' ? tabs[0] : event.key === 'End' ? tabs[tabs.length - 1] : null; if (!n) return; event.preventDefault(); setTab(n); setFilter('all'); setQuery(''); var el = document.getElementById('sw-tab-' + n); if (el) el.focus(); } },
             tabs.map(function (id) {
               var total = lists[id].filter(function (row) { return id !== 'skills' || row.installed !== false }).length
               // The component tab advertises pending updates instead of its row count.
@@ -1784,7 +1740,7 @@ window.__ModuleLoader__.load({
                 'aria-selected': tab === id ? 'true' : 'false',
                 'data-active': tab === id ? 'true' : 'false',
                 className: 'sw-tab',
-                onClick: function () { setTab(id); setFilter('all') },
+                onClick: function () { setTab(id); setFilter('all'); setQuery('') },
               }, text.tabs[id], badge !== null ? h('span', { className: 'sw-tab-count' }, String(badge)) : null)
             })),
 
@@ -1816,7 +1772,7 @@ window.__ModuleLoader__.load({
               options: [
                 { value: 'all', label: text.filter.all },
                 { value: 'on', label: text.filter.on, count: activeCount },
-                { value: 'off', label: text.filter.off, count: installedRows.length - activeCount },
+                { value: 'off', label: text.filter.off, count: totalCount - activeCount },
               ],
               onChange: setFilter,
             }),
@@ -1838,7 +1794,7 @@ window.__ModuleLoader__.load({
                 onClick: function () { checkCli() } }, cli.checking ? text.cliChecking : text.checkCli) : null,
               h('span', { className: 'sw-stats' }, tab === 'components'
                 ? text.components.count(compTotal) + (comp.checked ? ' · ' + text.components.lastChecked + ' ' + componentClock(comp.at) : '')
-                : text.stats(installedRows.length, activeCount)))),
+                : text.stats(totalCount, activeCount)))),
 
           h('div', { id: 'sw-panel-' + tab, role: 'tabpanel', 'aria-labelledby': 'sw-tab-' + tab, tabIndex: 0 }, content)),
 
@@ -1875,7 +1831,6 @@ window.__ModuleLoader__.load({
       '.sw-heading{min-width:0;}',
       '.sw-title{margin:0;font-size:20px;font-weight:500;line-height:28px;}',
       '.sw-intro{margin:4px 0 0;font-size:13px;line-height:20px;color:var(--dsw-alias-label-secondary);}',
-      '.sw-toolbar{display:flex;align-items:center;gap:8px;flex:none;}',
       '.sw-body{display:flex;flex-direction:column;gap:16px;}',
       '.sw-grow{flex:1;}',
       '.sw-mono{font-family:var(--dsw-font-mono,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace);}',
@@ -1928,7 +1883,6 @@ window.__ModuleLoader__.load({
       '.sw-icon-btn-danger:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover-danger,var(--dsw-alias-interactive-bg-hover));color:var(--dsw-alias-state-error-primary);}',
       '.sw-icon-btn:focus-visible{' + FOCUS + 'outline-offset:1px;}',
       '.sw-icon-btn:disabled{opacity:.4;cursor:default;}',
-      '.sw-toolbar .sw-icon-btn{width:32px;height:32px;}',
 
       // switch
       '.sw-switch{position:relative;flex:none;width:30px;height:18px;padding:0;border:0;border-radius:9px;background:var(--dsw-alias-fill-l2,var(--dsw-alias-border-l2));cursor:pointer;transition:background .15s ease;}',
@@ -1993,6 +1947,7 @@ window.__ModuleLoader__.load({
       '.sw-failure{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--dsw-alias-state-error-primary);}',
       '.sw-banner{display:flex;align-items:flex-start;gap:8px;padding:9px 12px;border-radius:var(--dsw-radius-md,8px);font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-fill-l1,var(--dsw-alias-bg-layer-2));}',
       '.sw-banner svg{flex:none;margin-top:1px;}',
+      '.sw-source-error{color:var(--dsw-alias-state-error-primary);}',
       '.sw-banner-warn{color:var(--dsw-alias-state-warn-label,var(--dsw-alias-state-warn-primary));background:var(--dsw-alias-state-warn-tertiary,var(--dsw-alias-bg-layer-2));}',
 
       // overlay layers
@@ -2055,32 +2010,15 @@ window.__ModuleLoader__.load({
       '.sw-meta-line code{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:2px 6px;border-radius:4px;color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-fill-l1,var(--dsw-alias-bg-layer-2));}',
 
       // source management uses the same controls and host theme as local lists
-      '.sw-skill-section{display:flex;flex-direction:column;gap:14px;}',
-      '.sw-skill-section-head{display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;}',
-      '.sw-skill-section-actions{display:flex;align-items:center;flex-wrap:wrap;gap:6px;}',
-      '.sw-skill-section-actions .sw-btn{height:28px;font-size:12px;padding:0 10px;}',
-      '.sw-skill-section-title{margin:0;font-size:15px;line-height:22px;font-weight:500;color:var(--dsw-alias-label-primary);}',
       '.sw-source{display:flex;flex-direction:column;gap:10px;padding:14px 16px;border:.5px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-xl,12px);background:var(--dsw-alias-bg-layer-1);}',
-      '.sw-source-head{display:flex;flex-wrap:wrap;align-items:center;gap:10px;}',
-      '.sw-source-toggle{display:flex;flex:1;min-width:160px;align-items:center;flex-wrap:wrap;gap:8px;border:0;padding:2px 0;background:none;text-align:left;font:inherit;color:var(--dsw-alias-label-primary);cursor:pointer;}',
-      '.sw-source-toggle:focus-visible{' + FOCUS + 'border-radius:4px;}',
-      '.sw-source-title{font-size:14px;font-weight:500;overflow-wrap:anywhere;}',
       '.sw-source-summary{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary);}',
       '.sw-source-actions{display:flex;align-items:center;flex-wrap:wrap;gap:6px;}',
       '.sw-source-actions>.sw-btn{height:28px;padding:0 10px;font-size:12px;}',
       '.sw-source-actions>.sw-btn.is-danger{border-color:var(--dsw-alias-border-l3);color:var(--dsw-alias-state-error-primary);}',
       '.sw-source-actions>.sw-btn.is-danger:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover-danger,var(--dsw-alias-interactive-bg-hover));}',
-      '.sw-source-meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary);min-width:0;}',
-      '.sw-source-meta a{color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere;text-decoration:none;}',
-      '.sw-source-meta a:hover{text-decoration:underline;}',
-      '.sw-source-meta code{font:inherit;font-family:var(--dsw-font-mono,monospace);}',
-      '.sw-source-status{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere;}',
-      '.sw-source-status.is-error,.sw-source-error{color:var(--dsw-alias-state-error-primary);}',
 
       // npm components: same rows as skills, plus a version line and a skipped list
       '.sw-components{display:flex;flex-direction:column;gap:12px;}',
-      '.sw-comp-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;}',
-      '.sw-comp-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;}',
       '.sw-comp-meta{margin-left:auto;font-size:12px;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums;}',
       '.sw-comp-row{align-items:flex-start;}',
       '.sw-comp-row .sw-row-main{gap:2px;}',
@@ -2104,22 +2042,7 @@ window.__ModuleLoader__.load({
       '.sw-online-rows .sw-row-actions{opacity:1;gap:4px;}',
       '.sw-online-rows .sw-row-end{gap:8px;}',
       '.sw-online-rows .sw-row-actions .sw-btn{height:28px;font-size:12px;padding:0 8px;}',
-      '.sw-source-input{display:flex;align-items:center;gap:8px;}',
-      '.sw-source-input .sw-input{flex:1;min-width:0;}',
       '.sw-source-preview{display:flex;flex-direction:column;gap:14px;}',
-      '.sw-selection-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:12px;color:var(--dsw-alias-label-tertiary);}',
-      '.sw-selection-toolbar>span{margin-right:auto;}',
-      '.sw-selection-toolbar .sw-btn{height:28px;font-size:12px;}',
-      '.sw-source-choices{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;border:.5px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-lg,10px);}',
-      '.sw-source-choice+ .sw-source-choice{border-top:.5px solid var(--dsw-alias-border-l2);}',
-      '.sw-source-choice label{display:flex;align-items:flex-start;gap:10px;padding:12px;cursor:pointer;}',
-      '.sw-source-choice input{flex:none;margin:4px 0 0;accent-color:var(--dsw-alias-state-business-primary);}',
-      '.sw-source-choice input:focus-visible{' + FOCUS + '}',
-      '.sw-source-choice-text{display:flex;flex-direction:column;gap:5px;min-width:0;}',
-      '.sw-source-choice-title{display:flex;align-items:center;flex-wrap:wrap;gap:6px;}',
-      '.sw-source-choice-title strong{font-size:13px;font-weight:500;overflow-wrap:anywhere;}',
-      '.sw-source-choice-description{font-size:13px;line-height:20px;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere;}',
-      '.sw-source-choice-warning{font-size:12px;line-height:18px;color:var(--dsw-alias-state-warn-label,var(--dsw-alias-state-warn-primary));overflow-wrap:anywhere;}',
       '.sw-page>.sw-layer{max-width:none;}',
       // A fixed overlay must not let the wheel scroll the list behind it.
       '.sw-page:has(>.sw-layer){overflow:hidden;}',
@@ -2128,52 +2051,7 @@ window.__ModuleLoader__.load({
       '@media(max-width:680px){.sw-online-rows .sw-row{flex-wrap:wrap;}.sw-online-rows .sw-row-main{flex-basis:calc(100% - 60px);}.sw-online-rows .sw-row-end{margin-left:54px;flex:1;justify-content:flex-end;}.sw-source-summary{flex-basis:100%;padding-left:24px;}.sw-page{padding-left:20px;padding-right:20px;}.sw-source{padding:12px;}}',
 
       // discovery keeps search results and confirmation in one modal without duplicating primary actions
-      '.sw-add-drawer{width:min(720px,100%);}',
-      '.sw-add-drawer .sw-drawer-body{gap:18px;padding:16px 20px 22px;}',
-      '.sw-add-drawer .sw-drawer-head{padding:14px 20px 13px;}',
-      '.sw-add-drawer .sw-drawer-foot{padding:12px 20px;}',
-      '.sw-add-modes{display:flex;}',
-      '.sw-add-modes .sw-seg{width:100%;padding:3px;gap:4px;}',
-      '.sw-add-modes .sw-seg-item{flex:1;justify-content:center;height:32px;font-size:13px;}',
       // The discovery body absorbs the leftover height; an empty result set is centred instead of leaving a void.
-      '.sw-discovery-pane{display:flex;flex-direction:column;flex:1;min-height:0;}',
-      '.sw-discovery-pane.is-centered{justify-content:center;}',
-      '.sw-add-drawer .sw-empty{border:0;background:none;padding:24px 16px;}',
-      '.sw-discovery-form{margin:0;}',
-      '.sw-directory-state{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:220px;padding:28px;text-align:center;color:var(--dsw-alias-label-tertiary);}',
-      '.sw-directory-state p{max-width:100%;margin:0;font-size:13px;line-height:20px;overflow-wrap:anywhere;}',
-      '.sw-directory-state.is-error{color:var(--dsw-alias-state-error-primary);}',
-      '.sw-directory-results{display:flex;flex-direction:column;gap:10px;}',
-      '.sw-directory-summary{display:flex;justify-content:space-between;gap:12px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary);}',
-      '.sw-directory-summary span:last-child{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;}',
-      '.sw-directory-list{display:flex;flex-direction:column;gap:10px;list-style:none;padding:0;margin:0;}',
-      '.sw-directory-card{display:flex;align-items:center;gap:16px;min-width:0;padding:16px;border:.5px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-lg,10px);background:var(--dsw-alias-bg-layer-1);}',
-      '.sw-directory-card:hover{border-color:var(--dsw-alias-border-l4);}',
-      '.sw-directory-card-actions{display:flex;flex:none;align-items:center;gap:6px;}',
-      '.sw-directory-card-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:7px;}',
-      '.sw-directory-card-title{display:flex;align-items:center;flex-wrap:wrap;gap:8px;}',
-      '.sw-directory-card-title strong{font-size:14px;font-weight:500;line-height:21px;overflow-wrap:anywhere;}',
-      '.sw-directory-card-meta{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary);}',
-      '.sw-directory-card-meta span{overflow-wrap:anywhere;}',
-      '.sw-directory-unsupported{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary);overflow-wrap:anywhere;}',
-      '.sw-preview-back .sw-btn{height:28px;padding:0 8px;font-size:12px;border-color:transparent;background:none;color:var(--dsw-alias-label-secondary);}',
-      '.sw-preview-source{display:flex;flex-direction:column;gap:8px;padding-bottom:14px;border-bottom:.5px solid var(--dsw-alias-border-l2);}',
-      '.sw-preview-source-heading{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 12px;}',
-      '.sw-preview-source-heading strong{font-size:14px;font-weight:500;overflow-wrap:anywhere;}',
-      '.sw-preview-source-heading>span{font-size:12px;color:var(--dsw-alias-label-tertiary);}',
-      '.sw-preview-tools{display:flex;align-items:center;flex-wrap:wrap;gap:10px;}',
-      '.sw-preview-tools>.sw-input{flex:1 1 240px;min-width:0;}',
-      '.sw-preview-tools .sw-selection-toolbar{margin-left:auto;}',
-      '.sw-source-choice{display:flex;align-items:center;gap:10px;padding-right:12px;}',
-      '.sw-source-choice.is-selected{background:var(--dsw-alias-interactive-bg-hover);}',
-      '.sw-source-choice:first-child{border-radius:var(--dsw-radius-lg,10px) var(--dsw-radius-lg,10px) 0 0;}',
-      '.sw-source-choice:last-child{border-radius:0 0 var(--dsw-radius-lg,10px) var(--dsw-radius-lg,10px);}',
-      '.sw-source-choice>label{flex:1;min-width:0;}',
-      '.sw-source-choice-path{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary);overflow-wrap:anywhere;}',
-      '.sw-preview-update{flex:none;height:28px;font-size:12px;padding:0 8px;}',
-      '.sw-add-drawer .sw-source-error>span{flex:1;min-width:0;overflow-wrap:anywhere;}',
-      '.sw-add-drawer .sw-source-error>.sw-btn{flex:none;height:26px;font-size:12px;padding:0 8px;}',
-      '@media(max-width:520px){.sw-add-drawer .sw-drawer-body{padding:12px 16px 18px;}.sw-add-drawer .sw-drawer-head{padding:12px 16px 11px;}.sw-add-drawer .sw-drawer-foot{padding:12px 16px;}.sw-directory-card{align-items:flex-start;flex-direction:column;gap:12px;padding:14px;}.sw-directory-card>.sw-btn{align-self:flex-end;}.sw-source-choice{flex-wrap:wrap;}.sw-preview-update{margin:0 0 10px 34px;}}',
 
       // toast
       '.sw-toast{position:fixed;left:50%;bottom:28px;z-index:90;display:flex;align-items:center;gap:8px;max-width:min(560px,100vw - 48px);min-height:36px;padding:6px 8px 6px 12px;transform:translateX(-50%);border-radius:var(--dsw-radius-lg,10px);font-size:13px;line-height:20px;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-overlay,var(--dsw-alias-bg-layer-1));border:.5px solid var(--dsw-alias-border-l2);box-shadow:var(--dsw-elevation-prominent,var(--dsw-shadow-lv2,0 8px 24px rgba(0,0,0,.2)));animation:sw-pop .14s ease-out;}',

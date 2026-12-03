@@ -1,12 +1,12 @@
 # @local/dsh-skills-center · 能力中心
 
-左侧栏统一管理 **Skill、MCP 服务器、提示词注入、Tools 与 npm 组件更新**。本地与在线技能展示在同一个 Skill 页中，以来源分组和标签区分；所有新添加技能默认停用，由用户手动开启。
+左侧栏统一管理 **Skill、MCP 服务器、提示词注入、Tools 与 npm 组件更新**。本地与在线技能在同一个 Skill 页中以单层列表展示，用标签区分来源；启停由用户控制。
 
 包名与数据目录沿用历史名称 `dsh-skills-center`（`@local/dsh-skills-center`、`<dshHome>/dsh-skills-center/`），这样已有的提示词与在线来源记录不会因为改名而丢失；界面上的显示名称是「能力中心 / Capability Center」。
 
 ## 组件更新
 
-「组件」页签检查本机 DSH **通过 npm 安装的组件**（profile 里来源为 `name` / `name@版本` 的插件包）在 registry 上的最新版本，并可一键更新：
+「组件」页签检查本机 DSH **通过 npm 安装的组件**（profile 里来源为 `name` / `name@版本` 的插件包）在 registry 上的最新版本。进入页面只读取本地清单，点「检查更新」才访问 registry，之后逐个组件更新：
 
 | 安装来源 | 处理 |
 |---|---|
@@ -17,8 +17,9 @@
 
 - 官方 npm 与 npmmirror 并行查询，取较新的 `dist-tags.latest`；结果缓存 60 秒，手动刷新时强制重新读取。
 - 更新由宿主插件管理器执行 `updateBundle(name, version)`：先移除当前版本，安装目标版本并恢复原有启用状态，目标装不上时恢复原版本。目标版本由宿主根据 registry 决定，客户端传入的版本号会被忽略。
-- 面板支持单个更新与「全部更新」；替换过的插件需要重启 DeepSeek Harness 才会加载新代码。
+- 面板只提供单个组件更新（不提供批量更新）；替换过的插件需要重启 DeepSeek Harness 才会加载新代码。
 - 不支持自动更新的组件列在「不支持自动更新的组件」里，并标注原因。
+- 组件计数包含全部已安装组件（可更新的 + 不支持自动更新的）；「已启用／已停用」按同一集合统计，筛选与搜索作用于列表。
 
 ## Skill 管理
 
@@ -26,7 +27,7 @@
 
 Skill 页采用与「组件」页相同的结构，不再分「本地 / 在线」两个区：
 
-- **顶部工具栏**：左「检测更新」「添加技能」，右侧一行计数（共 N 项 · 已启用 M）。
+- **工具栏**：位于搜索行右侧——刷新、添加技能、检测更新（Skill 页）；刷新、检查更新（组件页）。右侧显示计数（N 项 · M 项生效）。
 - **主列表**：一层平铺的行，每行是图标、名称、状态标签、描述、动作与启停开关。状态标签包含已启用/已停用、来源（user-dsh / user-agents / 在线仓库）、以及（CLI 技能的）有更新。
 - **只读技能**（可折叠）：当前项目、内置包、其他插件提供的技能，只能查看。
 - **来源管理**（可折叠）：每个在线来源一行，显示「已管理 N 项 · 已启用 M」，并提供「刷新来源」「删除来源」；删除需二次确认。
@@ -40,7 +41,7 @@ Skill 页采用与「组件」页相同的结构，不再分「本地 / 在线�
 
 ### 安装技能：粘贴 npx 命令
 
-Skill 页右上角的「添加技能」只接受一条完整的 skills CLI 命令，例如：
+Skill 页搜索行右侧的「添加技能」只接受一条完整的 skills CLI 命令，例如：
 
 ```
 npx skills add https://github.com/vercel-labs/skills --skill find-skills
@@ -52,7 +53,7 @@ npx skills add https://github.com/vercel-labs/skills --skill find-skills
 
 ### 检测更新（手动）
 
-Skill 页签右侧有「检测更新」按钮：点击后才比对锁文件 commit 与上游最新 commit，发现新版本时对应技能显示「有更新」并点亮「更新」按钮。面板不会自动检测，避免每次打开页面都消耗 GitHub 限额。
+Skill 页有「检测更新」按钮：点击后按仓库读取该技能**目录的 git tree 哈希**（即目录内容指纹），与安装时记录的提交下同一目录的哈希比较，不同即显示「有更新」并点亮「更新」按钮。技能通常没有版本号，目录树哈希比版本号更可靠；上游结果缓存 5 分钟，避免重复点击消耗 GitHub 限额（未配置 `GITHUB_TOKEN` 时按未登录额度 60 次/小时）。面板不会自动检测。
 
 ### 已有技能与更新
 
@@ -68,7 +69,7 @@ Skill 页签右侧有「检测更新」按钮：点击后才比对锁文件 comm
 
 | 标签 | 功能 | 数据位置 |
 |---|---|---|
-| Skill | 查看、编辑本地用户技能、安装在线技能、来源追踪、启停、更新和卸载 | 用户技能位于 `<dshHome>/skills/<name>/`；来源信息位于 `<dshHome>/dsh-skills-center/sources.json` |
+| Skill | 查看、编辑本地用户技能、粘贴 npx 命令安装、来源追踪、启停、更新和卸载 | 用户技能位于 `<dshHome>/skills/<name>/`；来源信息位于 `<dshHome>/dsh-skills-center/sources.json` |
 | MCP | 新建、编辑、删除、启停；展示其他插件的服务器 | `dsh-switch-mcp` group，经 `configEditor` 持久化 |
 | 提示词 | 新建、编辑、启停、删除，按顺序注入系统提示词 | `<dshHome>/dsh-skills-center/store.json` |
 | Tools | 查看宿主提供的工具及参数 | 宿主工具注册表，只读 |
@@ -76,7 +77,7 @@ Skill 页签右侧有「检测更新」按钮：点击后才比对锁文件 comm
 
 `dshHome` 跟随 `DSH_HOME`，默认 `~/.dsh`。通用 Agent 用户技能目录跟随 `DSH_AGENTS_HOME`，默认 `~/.agents`。
 
-只有 MCP、提示词可在面板里新建空白条目。Skill 通过添加在线来源安装，或由用户、Agent 在磁盘上创建。
+只有 MCP、提示词可在面板里新建空白条目。Skill 通过粘贴 `npx skills add` 命令安装，或由用户、Agent 在磁盘上创建。
 
 快捷键 `/` 聚焦搜索，`N` 打开当前页的添加入口，输入框中不拦截。编辑器支持 `Ctrl + S` 保存和 `Esc` 关闭；多行正文编辑时保留 `Esc`。
 
@@ -94,12 +95,15 @@ Skill 页签右侧有「检测更新」按钮：点击后才比对锁文件 comm
 
 - Host：`index.js`，管理本地目录、MCP、提示词和 HTTP RPC。
 - 在线来源：`skills-sources.js`，负责来源解析、发现、安装与来源持久化。
+- CLI 技能：`cli-skills.js`，读取 `~/.agents/.skill-lock.json`，用 `npx skills` 安装与更新；检测更新时比对目录树哈希。
 - Client：`client.js`，通过统一 `call(action, payload)` 调用宿主，不直接访问文件系统。
 - Bundle：`cordis.patch.yml`，注册插件和 MCP 管理 group。
 
 通过 DSH 插件管理器安装当前项目目录。插件替换是否立即生效，以安装结果为准；宿主要求重启时需要重启 DSH，再刷新原有界面。
 
 所有界面请求均走 `POST /dsh-skills-center/rpc`，请求 `{ action, payload }`，返回 `{ ok: true, value }` 或 `{ ok: false, error }`。路由限制为同源 loopback 请求。
+
+Windows 上 `npx` 需经 `cmd.exe /d /s /c` 调用（`.cmd` 无法直接 spawn）；安装与更新使用去掉失效代理行的一次性 git 配置，只作用于该子进程，不修改用户的 `~/.gitconfig`。
 
 Windows 文件发布使用技能扫描目录外的私有暂存区，并校验与技能目录位于同一文件系统。对 `EPERM`、`EBUSY`、`EACCES` 等可能由短暂占用导致的重命名错误做有限重试；已有目标、跨卷及其他错误不会通过覆盖或删除目标绕过。失败恢复也受保护；若备份无法恢复，会保留备份并返回恢复路径，不修改目录权限。
 
@@ -111,7 +115,7 @@ npm run test:github
 npm run test:directory
 ```
 
-回归测试使用模拟网络与临时目录，覆盖完整安装、来源关联、更新保护、启停恢复、失败处理与并发写入。GitHub 验证脚本访问真实 Cloudflare 仓库，在独立临时 DSH 目录安装、验证并卸载一个技能。skills.sh 验证脚本覆盖真实目录搜索、详情链接解析、单项安装、检查更新、更新和卸载。两种脚本均不修改现有用户技能。
+回归测试使用模拟网络与临时目录，覆盖完整安装、来源关联、更新保护、启停恢复、失败处理与并发写入；另有静态「接线」测试，防止重复入口、未使用过滤集合的列表与残留死代码回归。GitHub 验证脚本访问真实 Cloudflare 仓库，在独立临时 DSH 目录安装、验证并卸载一个技能。skills.sh 验证脚本覆盖真实目录搜索、详情链接解析、单项安装、检查更新、更新和卸载。两种脚本均不修改现有用户技能。
 
 ## 限制
 

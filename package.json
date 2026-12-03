@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-skills-center",
-  "version": "2.5.10",
+  "version": "2.6.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -24,7 +24,8 @@
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",
-    "README.md"
+    "README.md",
+    "CHANGELOG.md"
   ],
   "dsh": {
     "bundle": {
