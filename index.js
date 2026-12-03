@@ -877,15 +877,9 @@ const ACTIONS = {
   'skill.cliUpdate': updateCliManagedSkill,
   'skill.cliCheck': checkCliManagedSkills,
   'skill.cliAdd': addCliManagedSkill,
-  'source.search': (ctx, input) => sourcesManager(ctx).search(input),
-  'source.preview': (ctx, input) => sourcesManager(ctx).preview(input),
-  'source.add': (ctx, input) => sourcesManager(ctx).add(input),
-  'source.install': (ctx, input) => sourcesManager(ctx).install(input),
   'source.refresh': (ctx, input) => sourcesManager(ctx).refresh(input),
-  'source.check': (ctx, input) => sourcesManager(ctx).check(input),
   'source.remove': (ctx, input) => sourcesManager(ctx).removeSource(input),
   'skill.update': (ctx, input) => sourcesManager(ctx).update(input),
-  'tools.list': listTools,
   'component.list': listComponents,
   'component.update': updateComponent,
   'mcp.save': saveMcp,
@@ -904,7 +898,7 @@ export async function dispatch(ctx, action, payload) {
   try {
     const invoke = () => handler(ctx, payload ?? {})
     // Long network/subprocess work stays off the skills write queue so the catalog keeps answering.
-    const UNSERIALIZED = new Set(['source.search', 'component.list', 'component.update', 'skill.cliUpdate', 'skill.cliCheck', 'skill.cliAdd'])
+    const UNSERIALIZED = new Set(['component.list', 'component.update', 'skill.cliUpdate', 'skill.cliCheck', 'skill.cliAdd'])
     const value = !UNSERIALIZED.has(action) && (action === 'catalog' || action.startsWith('skill.') || action.startsWith('source.')) ? await serializeSkills(invoke) : await invoke()
     return { ok: true, value }
   } catch (error) {

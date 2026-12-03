@@ -1,4 +1,4 @@
-/*! @local/dsh-skills-center 2.6.0 client half: the 技能中心 sidebar entry and the management panel. */
+/*! @local/dsh-skills-center 2.7.0 client half: the 技能中心 sidebar entry and the management panel. */
 window.__ModuleLoader__.load({
   id: '@local/dsh-skills-center',
   factory: (require) => {

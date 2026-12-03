@@ -2,6 +2,12 @@
 
 本文件记录能力中心（`@local/dsh-skills-center`）的用户可见变化。版本号与 `package.json` 一致。
 
+## 2.7.0
+
+- 移除遗留的在线安装 RPC：`source.search`、`source.preview`、`source.add`、`source.install`、`source.check`、`tools.list`，以及 `skills-sources.js` 中对应的实现（约 140 行）。
+- 保留并继续支持：`source.refresh`、`source.remove`、`skill.update`，因此已存在的在线来源仍可刷新、删除与更新。
+- 同步删除针对旧安装流程的 33 个后端测试，新增两条回归：旧 RPC 已不可调用、`source.remove` 会连同受管技能一起删除。
+- 删除依赖旧流程的 `scripts/verify-*.mjs` 与对应 npm 脚本；README 的验证与限制说明同步更新。
 ## 2.6.0
 
 - 检测更新改为按**目录内容指纹**（技能目录在 GitHub 上的 git tree 哈希）比对，避免“更新后仍提示可更新”；上游结果缓存 5 分钟，减少 GitHub 请求。

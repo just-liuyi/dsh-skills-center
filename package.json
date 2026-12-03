@@ -1,12 +1,10 @@
 {
   "name": "@local/dsh-skills-center",
-  "version": "2.6.0",
+  "version": "2.7.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test",
-    "test:github": "node scripts/verify-github.mjs",
-    "test:directory": "node scripts/verify-directory.mjs"
+    "test": "node --test"
   },
   "description": "能力中心：统一管理 Skill、MCP、提示词、工具与 npm 组件更新 · Capability Center: manage skills, MCP servers, prompts, tools and npm component updates",
   "exports": {
