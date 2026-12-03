@@ -1,4 +1,4 @@
-/*! @local/dsh-skills-center 2.5.2 client half: the 技能中心 sidebar entry and the management panel. */
+/*! @local/dsh-skills-center 2.5.3 client half: the 技能中心 sidebar entry and the management panel. */
 window.__ModuleLoader__.load({
   id: '@local/dsh-skills-center',
   factory: (require) => {
@@ -1771,16 +1771,12 @@ window.__ModuleLoader__.load({
           h('div', { className: 'sw-heading' },
             h('h1', { className: 'sw-title' }, text.title),
             h('p', { className: 'sw-intro' }, text.intro)),
-          h('div', { className: 'sw-toolbar' },
-            tab !== 'skills' ? h(IconButton, {
-              icon: 'refresh', label: tab === 'components' ? text.components.check : text.refresh,
-              disabled: state.phase === 'loading' || writing || (tab === 'components' && comp.loading),
-              onClick: function () { if (tab === 'components') loadComponents({ force: true }); else load(false) },
-            }) : null,
-            canCreate ? h(Button, {
-              variant: 'primary', icon: 'plus', disabled: writing, title: text.addHint[tab],
-              onClick: function () { openDraft(tab, null) },
-            }, text.add[tab]) : null)),
+          tab === 'components' ? h('div', { className: 'sw-toolbar' },
+            h(IconButton, {
+              icon: 'refresh', label: text.components.check,
+              disabled: state.phase === 'loading' || writing || comp.loading,
+              onClick: function () { loadComponents({ force: true }) },
+            })) : null),
 
         h('div', { className: 'sw-body', 'aria-busy': state.phase === 'loading' ? 'true' : 'false' },
           h('nav', { className: 'sw-tabs', role: 'tablist', onKeyDown: function (event) { var i = tabs.indexOf(tab); var n = event.key === 'ArrowRight' ? tabs[(i + 1) % tabs.length] : event.key === 'ArrowLeft' ? tabs[(i - 1 + tabs.length) % tabs.length] : event.key === 'Home' ? tabs[0] : event.key === 'End' ? tabs[tabs.length - 1] : null; if (!n) return; event.preventDefault(); setTab(n); setFilter('all'); var el = document.getElementById('sw-tab-' + n); if (el) el.focus(); } },
@@ -1832,14 +1828,14 @@ window.__ModuleLoader__.load({
               onChange: setFilter,
             }),
             h('div', { className: 'sw-filter-end' },
-              tab === 'skills' ? h(IconButton, {
+              h(IconButton, {
                 icon: 'refresh', label: text.refresh, className: state.phase === 'loading' ? 'is-spinning' : '',
                 disabled: state.phase === 'loading' || writing,
                 onClick: function () { load(false) },
-              }) : null,
-              tab === 'skills' ? h(Button, {
-                variant: 'primary', icon: 'plus', disabled: writing, title: text.addSkillHint, onClick: openAddSkill,
-              }, text.addSkill) : null,
+              }),
+              tab === 'skills'
+                ? h(Button, { variant: 'primary', icon: 'plus', disabled: writing, title: text.addSkillHint, onClick: openAddSkill }, text.addSkill)
+                : canCreate ? h(Button, { variant: 'primary', icon: 'plus', disabled: writing, title: text.addHint[tab], onClick: function () { openDraft(tab, null) } }, text.add[tab]) : null,
               h('span', { className: 'sw-stats' }, text.stats(installedRows.length, activeCount))))
             : null,
 
